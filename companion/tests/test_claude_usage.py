@@ -96,6 +96,18 @@ class MappingTests(unittest.TestCase):
         result = self.build({"captured_at": NOW - 1}, detail=newer)
         self.assertEqual((result.limit_window_minutes, result.secondary_available), (0, False))
 
+    def test_newer_detail_unstarted_window_is_full(self):
+        rate = {"captured_at": NOW - 1, "five_hour": {"used_percentage": 60, "resets_at": NOW + 100}}
+        newer = {"last_ok": {"captured_at": NOW, "body": {
+            "five_hour": {"utilization": 0, "resets_at": None}}}}
+        result = self.build(rate, detail=newer)
+        self.assertEqual((result.remaining_percent, result.limit_window_minutes,
+                          result.quota_reset_seconds), (100, 300, 0))
+        for window in ({"utilization": 6, "resets_at": None}, {"utilization": 0},
+                       {"utilization": False, "resets_at": None}):
+            newer["last_ok"]["body"]["five_hour"] = window
+            self.assertEqual(self.build(rate, detail=newer).limit_window_minutes, 0)
+
 
 class ScannerTests(unittest.TestCase):
     def test_dedupe_buckets_window_and_cache(self):

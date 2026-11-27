@@ -135,8 +135,12 @@ def build_claude_snapshot(tokens: tuple[int, int], rate_path: Path = CLAUDE_RATE
             for key in ("five_hour", "seven_day"):
                 window = body.get(key)
                 if isinstance(window, dict):
-                    limits[key] = {"used_percentage": window.get("utilization"),
-                                   "resets_at": parse_timestamp(window.get("resets_at"))}
+                    used, resets = window.get("utilization"), window.get("resets_at")
+                    # Before a new window starts the API sends 0% with no reset time: a full window.
+                    limits[key] = {"used_percentage": used,
+                                   "resets_at": seconds if type(used) in (int, float) and used == 0
+                                   and "resets_at" in window and resets is None
+                                   else parse_timestamp(resets)}
     primary_ok, remaining, reset = _window(limits.get("five_hour"), seconds)
     secondary_ok, secondary_remaining, secondary_reset = _window(limits.get("seven_day"), seconds)
     return Snapshot(
