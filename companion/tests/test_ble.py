@@ -8,7 +8,8 @@ from companion.codex_display.ble import (
     _client_options,
     _enable_winrt_service_changed_retry,
 )
-from companion.codex_display.constants import CLAUDE_DETAIL_UUID, CLAUDE_STATUS_UUID, STATUS_UUID
+from companion.codex_display.constants import (CLAUDE_DETAIL_UUID, CLAUDE_STATUS_UUID, STATUS_UUID,
+                                               GEMINI_STATUS_UUID, GEMINI_3P_STATUS_UUID)
 
 
 class FakeClient:
@@ -217,3 +218,22 @@ class BleTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(client.calls, [(STATUS_UUID, b"codex", True),
                                                 (CLAUDE_STATUS_UUID, b"claude", True)])
                 self.assertNotIn("private response", " ".join(logs.output))
+
+    async def test_gemini_optional_writes_and_failures(self):
+        client = FakeClient()
+        client.services = Services(True)
+        provider = AsyncMock(side_effect=[b'one', b'two'])
+        await BleCompanion(None, gemini_provider=provider)._send_all(client)
+        self.assertEqual(client.calls, [(GEMINI_STATUS_UUID, b'one', True),
+                                        (GEMINI_3P_STATUS_UUID, b'two', True)])
+        client.calls.clear()
+        client.services = Services(False)
+        provider.reset_mock()
+        await BleCompanion(None, gemini_provider=provider)._send_all(client)
+        provider.assert_not_awaited()
+        self.assertEqual(client.calls, [])
+        client.services = Services(True)
+        provider.side_effect = RuntimeError('private')
+        with self.assertLogs('companion.codex_display.ble', 'WARNING') as logs:
+            await BleCompanion(None, gemini_provider=provider)._send_all(client)
+        self.assertNotIn('private', ' '.join(logs.output))

@@ -14,6 +14,7 @@ from .app_server import AppServerClient
 from .ble import BleCompanion
 from .claude_detail import current_claude_detail, decode_claude_detail
 from .claude_usage import ClaudeSnapshotCache
+from .gemini_usage import GeminiSnapshotCache, find_agy_binary
 from .hook_events import HookActivityTracker
 from .local_usage import read_local_tokens
 from .metrics import Snapshot, collect_active_thread_state, collect_snapshot_state
@@ -147,7 +148,7 @@ async def encoded_claude_detail() -> bytes:
 
 
 async def run_codex(args: argparse.Namespace, client: AppServerClient,
-                    claude: ClaudeSnapshotCache) -> None:
+                    claude: ClaudeSnapshotCache, gemini: Optional[GeminiSnapshotCache] = None) -> None:
     cache = SnapshotCache(client, args.refresh_seconds)
     # Preload the first snapshot before scanning. Once BLE connects, the
     # initial authenticated write must not wait on an app-server round trip.
@@ -156,14 +157,17 @@ async def run_codex(args: argparse.Namespace, client: AppServerClient,
     cache.attach_activity(activity)
     ble = BleCompanion(cache.encoded, cache.refresh, args.device,
                        args.heartbeat_seconds, cache.status_changed,
-                       cache.encoded_cached, claude.encoded, encoded_claude_detail)
+                       cache.encoded_cached, claude.encoded, encoded_claude_detail,
+                       gemini.encoded if gemini else None)
     tasks = [asyncio.create_task(activity.run_forever()),
              asyncio.create_task(reconcile_loop(cache, args.run_reconcile_seconds,
                                                 ble.connected_event)),
              asyncio.create_task(ble.run_forever()),
              asyncio.create_task(client.wait_for_exit())]
+    if gemini:
+        tasks.append(asyncio.create_task(gemini.run(ble)))
     try:
-        done, _ = await asyncio.wait(tasks[2:], return_when=asyncio.FIRST_COMPLETED)
+        done, _ = await asyncio.wait(tasks[2:4], return_when=asyncio.FIRST_COMPLETED)
         for task in done:
             task.result()
     finally:
@@ -179,6 +183,10 @@ async def run(args: argparse.Namespace) -> None:
     if platform.system() != "Windows":
         raise RuntimeError("This companion supports Windows only")
     claude = ClaudeSnapshotCache(args.refresh_seconds)
+    binary = None if args.no_gemini else find_agy_binary()
+    if not args.no_gemini and not binary:
+        logging.info("Antigravity CLI not found; Gemini polling disabled")
+    gemini = GeminiSnapshotCache(binary) if binary else None
     client: Optional[AppServerClient] = None
     try:
         client = AppServerClient(args.codex_bin)
@@ -191,14 +199,26 @@ async def run(args: argparse.Namespace) -> None:
             if client is not None:
                 print((await SnapshotCache(client, args.refresh_seconds).encoded()).decode())
             print((await claude.encoded()).decode())
+            if gemini:
+                await gemini.poll()
+                for index in range(2):
+                    print((await gemini.encoded(index)).decode())
             return
         if client is not None:
-            await run_codex(args, client, claude)
+            await run_codex(args, client, claude, gemini)
         else:
             await claude.encoded()  # warm the first transcript scan before BLE connects
-            await BleCompanion(None, None, args.device, args.heartbeat_seconds,
+            ble = BleCompanion(None, None, args.device, args.heartbeat_seconds,
                                claude_provider=claude.encoded,
-                               claude_detail_provider=encoded_claude_detail).run_forever()
+                               claude_detail_provider=encoded_claude_detail,
+                               gemini_provider=gemini.encoded if gemini else None)
+            task = asyncio.create_task(gemini.run(ble)) if gemini else None
+            try:
+                await ble.run_forever()
+            finally:
+                if task:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
     finally:
         if client is not None:
             await client.stop()
@@ -213,6 +233,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--run-reconcile-seconds", type=float, default=30)
     result.add_argument("--log-path")
     result.add_argument("--once", action="store_true")
+    result.add_argument("--no-gemini", action="store_true")
     result.add_argument("--print-claude-detail", action="store_true")
     result.add_argument("--verbose", action="store_true")
     return result

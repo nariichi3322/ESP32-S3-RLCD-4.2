@@ -4,7 +4,8 @@ import platform
 from collections.abc import Awaitable, Callable
 from typing import Any, Optional
 
-from .constants import CLAUDE_DETAIL_UUID, CLAUDE_STATUS_UUID, DEVICE_NAME, SERVICE_UUID, STATUS_UUID
+from .constants import (CLAUDE_DETAIL_UUID, CLAUDE_STATUS_UUID, DEVICE_NAME, SERVICE_UUID,
+                        STATUS_UUID, GEMINI_STATUS_UUID, GEMINI_3P_STATUS_UUID)
 
 logger = logging.getLogger(__name__)
 
@@ -58,8 +59,13 @@ class BleCompanion:
                  initial_snapshot_provider: Optional[
                      Callable[[], Awaitable[bytes]]] = None,
                  claude_provider: Optional[Callable[[], Awaitable[bytes]]] = None,
-                 claude_detail_provider: Optional[Callable[[], Awaitable[bytes]]] = None) -> None:
+                 claude_detail_provider: Optional[Callable[[], Awaitable[bytes]]] = None,
+                 gemini_provider: Optional[Callable[[int], Awaitable[bytes]]] = None) -> None:
         # snapshot_provider None = Claude-only mode (Codex unavailable).
+        self.gemini_provider = gemini_provider
+        self.gemini_available = False
+        self._gemini_skip_logged = False
+        self._gemini_error_logged = None
         self.claude_provider = claude_provider
         self.claude_detail_provider = claude_detail_provider
         self._claude_detail_error_logged: Optional[str] = None
@@ -94,6 +100,13 @@ class BleCompanion:
         _enable_winrt_service_changed_retry(client)
         try:
             await client.connect()
+            if self.gemini_provider is not None:
+                try:
+                    services = getattr(client, "services", None)
+                    self.gemini_available = bool(
+                        services and services.get_characteristic(GEMINI_STATUS_UUID))
+                except Exception as error:
+                    logger.warning("Gemini discovery failed (%s)", type(error).__name__)
             await self._send_after_authentication(client)
             self.connected_event.set()
             logger.info("Codex Display LINKED")
@@ -128,6 +141,7 @@ class BleCompanion:
                 await self._send_all(client)
         finally:
             self.connected_event.clear()
+            self.gemini_available = False
             if client.is_connected:
                 try:
                     await asyncio.wait_for(client.disconnect(), 5)
@@ -177,11 +191,38 @@ class BleCompanion:
             return
         self._claude_detail_error_logged = None
 
+    async def _send_gemini(self, client: Any) -> None:
+        if self.gemini_provider is None:
+            return
+        try:
+            services = getattr(client, "services", None)
+            if services is None or services.get_characteristic(GEMINI_STATUS_UUID) is None:
+                if not self._gemini_skip_logged:
+                    logger.info("Display firmware has no Gemini characteristic; skipping Gemini status")
+                    self._gemini_skip_logged = True
+                return
+        except Exception as error:
+            if type(error).__name__ != self._gemini_error_logged:
+                logger.warning("Gemini send failed (%s)", type(error).__name__)
+                self._gemini_error_logged = type(error).__name__
+            return
+        for index, uuid in enumerate((GEMINI_STATUS_UUID, GEMINI_3P_STATUS_UUID)):
+            try:
+                if services.get_characteristic(uuid) is None:
+                    continue
+                payload = await self.gemini_provider(index)
+                await asyncio.wait_for(client.write_gatt_char(uuid, payload, response=True), 10)
+            except Exception as error:
+                if type(error).__name__ != self._gemini_error_logged:
+                    logger.warning("Gemini send failed (%s)", type(error).__name__)
+                    self._gemini_error_logged = type(error).__name__
+
     async def _send_all(self, client: Any, initial: bool = False) -> None:
         if self.snapshot_provider is not None:
             await self._send(client, self.initial_snapshot_provider if initial else None)
         await self._send_claude(client)
         await self._send_claude_detail(client)
+        await self._send_gemini(client)
 
     async def _send_after_authentication(self, client: Any) -> None:
         """Keep the BLE link alive while Windows completes passkey pairing."""

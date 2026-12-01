@@ -196,3 +196,10 @@ python -m unittest discover -s companion\tests -v
 The Codex app-server interface, rollout format and Claude Code transcript
 format are local integration points, not long-term public APIs; an update may
 require parser adaptation.
+
+## Gemini / Antigravity
+
+Install and sign in to the Antigravity CLI to enable Gemini quota. The companion
+runs only the read-only `agy -p "/usage" --output-format json` command, which
+Antigravity's terms allow as headless use. It polls at most every 15 minutes and
+only while the display is linked. Use `--no-gemini` to disable this feature.

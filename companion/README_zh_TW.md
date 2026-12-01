@@ -132,3 +132,9 @@ python -m unittest discover -s companion\tests -v
 ```
 
 Codex app-server 介面、rollout 格式與 Claude Code 對話紀錄格式都是本機整合點，不是長期公開的 API，更新後可能需要調整解析程式。
+
+## Gemini / Antigravity
+
+安裝 Antigravity CLI 並登入後，即可顯示 Gemini 額度。companion 只執行唯讀的
+`agy -p "/usage" --output-format json` 指令，Antigravity 條款允許這種無介面使用方式。
+只有顯示器連線時才會輪詢，間隔至少 15 分鐘，也可使用 `--no-gemini` 停用此功能。
