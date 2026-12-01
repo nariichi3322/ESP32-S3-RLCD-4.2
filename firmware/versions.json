@@ -1,6 +1,47 @@
 {
-  "latest": "v100.0.8",
+  "latest": "v100.0.9",
   "items": [
+    {
+      "version": "v100.0.9",
+      "notes": "v100.0.9：共 9 项更新。\n1. 本版本未變更分區表；已使用 v100.0.4 以後分區的裝置可直接 App-only…\n2. Gemini 頁需要同時更新 Windows companion，並安裝、登入 Ant…\n3. 升級後會保留原本的頁面開關與順序，新的 Gemini 頁預設開啟並排在最後，不需要時可…\n4. 新增 Gemini 頁，顯示 Antigravity 中 Gemini 模型的 5 小…\n5. Codex、Claude 與 Gemini 頁上方加上頁名，三頁一眼就能分辨。\n6. Codex 與 Claude 頁的付費額度移到下方區塊，與重設額度分成兩行並各自標示，…\n7. 三個用量頁的上方分隔線改為與其他頁相同，位於當日進度條上方。\n其余 2 项见源码仓库同版本 Release。",
+      "images": {
+        "zh-TW": {
+          "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.9/weather_clock_v100.0.9.bin",
+          "sha256": "75145b45c35c9d75956623515169c53d280b4819692899b11fe8794b409ad53f",
+          "size": 6646336,
+          "locale": "zh-TW"
+        },
+        "zh-CN": {
+          "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.9/weather_clock_v100.0.9_zh-CN.bin",
+          "sha256": "a5eadb66be5db308e30fe4f7af58b1eb973abfaeab1f1106c7f608ab469b4250",
+          "size": 6646352,
+          "locale": "zh-CN"
+        },
+        "en": {
+          "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.9/weather_clock_v100.0.9_en.bin",
+          "sha256": "299d88706bc5619626d120dc28f52273caf021ad0d171d9875fc827eddbcfe54",
+          "size": 6637584,
+          "locale": "en"
+        },
+        "ja": {
+          "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.9/weather_clock_v100.0.9_ja.bin",
+          "sha256": "a81bbbf199bccbec8ffc624aa0e0498fc37a854b286c91dde26ebaa240500c8a",
+          "size": 5900064,
+          "locale": "ja"
+        }
+      },
+      "app": {
+        "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.9/weather_clock_v100.0.9.bin",
+        "sha256": "75145b45c35c9d75956623515169c53d280b4819692899b11fe8794b409ad53f",
+        "size": 6646336,
+        "locale": "zh-TW"
+      },
+      "merged": {
+        "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.9/weather_clock_v100.0.9_merged.bin",
+        "sha256": "243340f2c7c65b55991ac73c7c026d8888409ea303f65462b6c4daaa002a0cb4",
+        "size": 16509951
+      }
+    },
     {
       "version": "v100.0.8",
       "notes": "v100.0.8：共 7 项更新。\n1. 本版本未變更分區表；已使用 v100.0.4 以後分區的裝置可直接 App-only…\n2. Claude 頁的 Fable、付費與重設額度需要同時更新 Windows compa…\n3. Claude 頁改為列表版面：5 小時、7 天、Fable 週額度與付費額度各一列，進…\n4. Claude 頁下方列出可用的重設額度，分種類並附到期日；Claude Code 未登…\n5. Codex 頁改用相同的列表版面（5 小時、7 天、付費），下方顯示完整重設次數與最近…\n6. 在 Claude 或 Codex 頁長按 BOOT，可把下方區塊切換為使用統計（今日與…\n7. 在 Claude 或 Codex 頁長按 BOOT 不再切換時鐘的秒數顯示設定。\n完整说明见源码仓库同版本 Release。",
@@ -259,20 +300,6 @@
       "merged": {
         "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.0/weather_clock_v100.0.0_merged.bin",
         "sha256": "ac8e24824bc335d8bcf9494d20b8f48182e9537989d19578d2e5e8bf80d3b49f",
-        "size": 16509951
-      }
-    },
-    {
-      "version": "v1.5.41",
-      "notes": "v1.5.41：共 2 项更新。\n1. 修复 RLCD 像素 LUT 初始化中的循环类型边界，避免极端显示尺寸下窄类型与宽类型…\n2. 修复 Bosch SensorLib 在大长度 FIFO 和 KLIO 模式列表下可能…\n完整说明见源码仓库同版本 Release。",
-      "app": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.5.41/weather_clock_v1.5.41.bin",
-        "sha256": "20d7e5047890bf634a4e10aab003cb1953b18a7b9d2a0f2b8860891360f2cc48",
-        "size": 6266880
-      },
-      "merged": {
-        "url": "https://github.com/wickenzh/ESP32-S3-RLCD-4.2/releases/download/v1.5.41/weather_clock_v1.5.41_merged.bin",
-        "sha256": "91098e4343421f4430ab62cec0d77b86d7683049774fbc8e8c011300672bbed1",
         "size": 16509951
       }
     }
