@@ -9,6 +9,8 @@ CodexUsageSnapshotView s_view;
 // Claude reuses the Codex v3 payload on its own characteristic, so it keeps a
 // separate snapshot but shares the BLE link lifecycle.
 CodexUsageSnapshotView s_claude_view;
+CodexUsageSnapshotView s_gemini_view;
+CodexUsageSnapshotView s_gemini3p_view;
 ClaudeDetailSnapshotView s_claude_detail_view;
 
 CodexUsageParseResult submit_to(CodexUsageSnapshotView &view,
@@ -56,6 +58,8 @@ void codex_usage_state_reset()
     if (!lock) return;
     codex_usage_state_clear(s_view);
     codex_usage_state_clear(s_claude_view);
+    codex_usage_state_clear(s_gemini_view);
+    codex_usage_state_clear(s_gemini3p_view);
     s_claude_detail_view = {};
 }
 
@@ -65,6 +69,8 @@ void codex_usage_state_connection_changed(bool connected, bool bonded)
     if (!lock) return;
     codex_usage_state_set_connection(s_view, connected, bonded);
     codex_usage_state_set_connection(s_claude_view, connected, bonded);
+    codex_usage_state_set_connection(s_gemini_view, connected, bonded);
+    codex_usage_state_set_connection(s_gemini3p_view, connected, bonded);
     if (!connected || !bonded) s_claude_detail_view.valid = false;
 }
 
@@ -93,6 +99,28 @@ bool codex_usage_snapshot_copy(CodexUsageSnapshotView *out)
 bool claude_usage_snapshot_copy(CodexUsageSnapshotView *out)
 {
     return copy_from(s_claude_view, out);
+}
+
+CodexUsageParseResult gemini_usage_state_submit(const char *payload, size_t size,
+                                                uint32_t now, bool *changed)
+{
+    return submit_to(s_gemini_view, payload, size, now, changed);
+}
+
+CodexUsageParseResult gemini3p_usage_state_submit(const char *payload, size_t size,
+                                                  uint32_t now, bool *changed)
+{
+    return submit_to(s_gemini3p_view, payload, size, now, changed);
+}
+
+bool gemini_usage_snapshot_copy(CodexUsageSnapshotView *out)
+{
+    return copy_from(s_gemini_view, out);
+}
+
+bool gemini3p_usage_snapshot_copy(CodexUsageSnapshotView *out)
+{
+    return copy_from(s_gemini3p_view, out);
 }
 
 ClaudeDetailParseResult claude_detail_state_submit(const uint8_t *payload,

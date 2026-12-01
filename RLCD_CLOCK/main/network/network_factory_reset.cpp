@@ -37,6 +37,7 @@ using network_page_storage::kPageMaskV5Key;
 using network_page_storage::kPageMaskV6Key;
 using network_page_storage::kPageMaskV7Key;
 using network_page_storage::kPageMaskV8Key;
+using network_page_storage::kPageMaskV9Key;
 using network_page_storage::kPageOrderV1Key;
 using network_page_storage::kPageOrderV2Key;
 using network_page_storage::kPageOrderV3Key;
@@ -45,6 +46,7 @@ using network_page_storage::kPageOrderV5Key;
 using network_page_storage::kPageOrderV6Key;
 using network_page_storage::kPageOrderV7Key;
 using network_page_storage::kPageOrderV8Key;
+using network_page_storage::kPageOrderV9Key;
 using network_weather_city_storage::kIgnoredAssetWeatherCityKey;
 using network_weather_city_storage::kManualWeatherCityKey;
 
@@ -75,6 +77,7 @@ constexpr const char *kSavedConfigKeys[] = {
     kPageMaskV6Key,
     kPageMaskV7Key,
     kPageMaskV8Key,
+    kPageMaskV9Key,
     kPageOrderV1Key,
     kPageOrderV2Key,
     kPageOrderV3Key,
@@ -83,6 +86,7 @@ constexpr const char *kSavedConfigKeys[] = {
     kPageOrderV6Key,
     kPageOrderV7Key,
     kPageOrderV8Key,
+    kPageOrderV9Key,
     kXiaozhiAutoReturnKey,
     kGalleryRotationKey,
     kWeatherClockSecondsKey,
@@ -91,7 +95,7 @@ constexpr const char *kSavedConfigKeys[] = {
     "codex_ble_v1",
 };
 
-static_assert(array_count(kSavedConfigKeys) == 37,
+static_assert(array_count(kSavedConfigKeys) == 39,
               "factory reset key registry count changed; update its host test");
 static_assert(cstr_array_nonempty(kSavedConfigKeys),
               "factory reset config keys must be non-empty");
@@ -139,6 +143,10 @@ static_assert(cstr_array_contains(kSavedConfigKeys, kPageMaskV8Key),
               "factory reset must clear V8 page mask");
 static_assert(cstr_array_contains(kSavedConfigKeys, kPageOrderV8Key),
               "factory reset must clear V8 page order");
+static_assert(cstr_array_contains(kSavedConfigKeys, kPageMaskV9Key),
+              "factory reset must clear V9 page mask");
+static_assert(cstr_array_contains(kSavedConfigKeys, kPageOrderV9Key),
+              "factory reset must clear V9 page order");
 static_assert(cstr_array_contains(kSavedConfigKeys, kXiaozhiAutoReturnKey),
               "factory reset must clear Xiaozhi auto-return setting");
 static_assert(cstr_array_contains(kSavedConfigKeys, kGalleryRotationKey),

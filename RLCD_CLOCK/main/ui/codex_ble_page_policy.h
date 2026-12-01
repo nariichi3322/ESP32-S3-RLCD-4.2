@@ -6,7 +6,8 @@
 // Codex and Claude pages share one BLE transport and pairing.
 constexpr bool codex_ble_usage_page(int page)
 {
-    return page == kWorkPageCodexUsage || page == kWorkPageClaudeUsage;
+    return page == kWorkPageCodexUsage || page == kWorkPageClaudeUsage ||
+           page == kWorkPageGeminiUsage;
 }
 
 struct CodexBlePageDecision {

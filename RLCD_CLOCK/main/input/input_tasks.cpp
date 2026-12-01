@@ -129,6 +129,7 @@ void toggle_weather_clock_seconds()
 void handle_boot_long_press()
 {
     const int page = active_work_page_load();
+    if (page == kWorkPageGeminiUsage) return;
     if (page == kWorkPageClaudeUsage || page == kWorkPageCodexUsage) {
         usage_bottom_section_toggle(page == kWorkPageClaudeUsage
                                         ? UsagePage::Claude : UsagePage::Codex);

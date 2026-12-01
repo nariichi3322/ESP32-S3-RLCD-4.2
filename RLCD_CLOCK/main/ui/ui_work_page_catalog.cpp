@@ -57,6 +57,7 @@ constexpr WorkPageDescriptor kWorkPageDescriptors[kWorkPageCount] = {
          kWorkPageTraitExtendedWeatherData},
     {kWorkPageCodexUsage, UiTextId::Codex, kWorkPageTraitLowRefreshIdle},
     {kWorkPageClaudeUsage, UiTextId::Claude, kWorkPageTraitLowRefreshIdle},
+    {kWorkPageGeminiUsage, UiTextId::Gemini, kWorkPageTraitLowRefreshIdle},
 };
 
 constexpr uint8_t kDefaultWorkPageOrder[kWorkPageCount] = {
@@ -70,6 +71,7 @@ constexpr uint8_t kDefaultWorkPageOrder[kWorkPageCount] = {
     kWorkPageAggregateClock,
     kWorkPageCodexUsage,
     kWorkPageClaudeUsage,
+    kWorkPageGeminiUsage,
 };
 StaticTaskMutex s_work_page_order_mutex;
 uint8_t s_work_page_order[kWorkPageCount] = {
@@ -83,6 +85,7 @@ uint8_t s_work_page_order[kWorkPageCount] = {
     kWorkPageAggregateClock,
     kWorkPageCodexUsage,
     kWorkPageClaudeUsage,
+    kWorkPageGeminiUsage,
 };
 constexpr WorkPageMask work_page_mask(int page)
 {

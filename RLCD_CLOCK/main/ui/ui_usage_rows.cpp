@@ -53,6 +53,14 @@ lv_obj_t *usage_content_container(lv_obj_t *screen)
     return content;
 }
 
+lv_obj_t *usage_page_title_create(lv_obj_t *parent, const char *text)
+{
+    // Page names are Latin in every locale, so the large Montserrat face always has the glyphs.
+    lv_obj_t *label = make_label_with_font(parent, 18, 0, 200, 36, text, &lv_font_montserrat_32);
+    if (label) lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+    return label;
+}
+
 UsageRow usage_row_create(lv_obj_t *parent, int y, const char *title,
                           bool meter, int sub_offset)
 {
@@ -153,9 +161,11 @@ void usage_bottom_create(lv_obj_t *parent, UsageBottom &bottom)
 {
     make_black_bar(parent, 18, 176, 364, 1);
     bottom.title = body_label(parent, 18, 183, 78, 19, "");
+    bottom.title1 = body_label(parent, 18, 205, 78, 19, "");
+    // Left labels are short ("PAID 80%", "FULL x1"); the right column holds amounts and countdowns.
     for (int i = 0; i < 2; ++i) {
-        bottom.left[i] = body_label(parent, 96, 183 + i * 22, 155, 19, "");
-        bottom.right[i] = body_label(parent, 253, 183 + i * 22, 129, 19, "");
+        bottom.left[i] = body_label(parent, 96, 183 + i * 22, 140, 19, "");
+        bottom.right[i] = body_label(parent, 238, 183 + i * 22, 144, 19, "");
         if (bottom.right[i]) {
             lv_obj_set_style_text_align(bottom.right[i], LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
         }
@@ -172,7 +182,8 @@ void usage_bottom_create(lv_obj_t *parent, UsageBottom &bottom)
     for (int i = 0; i < 2; ++i) {
         bottom.indicator[i] = lv_obj_create(parent);
         if (!bottom.indicator[i]) continue;
-        lv_obj_set_pos(bottom.indicator[i], 18 + i * 12, 212);
+        // Section dots sit above the divider, right-aligned, clear of the line labels.
+        lv_obj_set_pos(bottom.indicator[i], 362 + i * 12, 166);
         lv_obj_set_size(bottom.indicator[i], 8, 8);
         lv_obj_set_style_radius(bottom.indicator[i], 0, LV_PART_MAIN);
         lv_obj_set_style_border_width(bottom.indicator[i], 1, LV_PART_MAIN);
@@ -183,7 +194,8 @@ void usage_bottom_create(lv_obj_t *parent, UsageBottom &bottom)
 }
 
 bool usage_bottom_update(UsageBottom &bottom, UsageBottomSection section,
-                         const char *title, const char *left0, const char *right0,
+                         const char *title, const char *title1,
+                         const char *left0, const char *right0,
                          const char *left1, const char *right1,
                          const char *message, bool hide_title,
                          const char *today, const char *week, const char *running)
@@ -191,6 +203,8 @@ bool usage_bottom_update(UsageBottom &bottom, UsageBottomSection section,
     const bool stats = section == UsageBottomSection::Stats;
     bool changed = set_label_text_if_changed(bottom.title, title);
     changed |= set_obj_visible(bottom.title, stats || !hide_title);
+    changed |= set_label_text_if_changed(bottom.title1, title1 ? title1 : "");
+    changed |= set_obj_visible(bottom.title1, !stats && !message);
     const char *left[] = {left0, left1};
     const char *right[] = {right0, right1};
     const char *values[] = {today, week, running};

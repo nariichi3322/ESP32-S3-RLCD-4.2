@@ -67,6 +67,16 @@ const ble_uuid128_t kClaudeStatusUuid = BLE_UUID128_INIT(
 const ble_uuid128_t kClaudeDetailUuid = BLE_UUID128_INIT(
     0x04, 0xde, 0xc0, 0x70, 0x65, 0x1b, 0xf8, 0xa0,
     0x44, 0x4b, 0x6d, 0x8f, 0x20, 0x6c, 0x8b, 0x7d);
+const ble_uuid128_t kGeminiStatusUuid = BLE_UUID128_INIT(
+    0x05, 0xde, 0xc0, 0x70, 0x65, 0x1b, 0xf8, 0xa0,
+    0x44, 0x4b, 0x6d, 0x8f, 0x20, 0x6c, 0x8b, 0x7d);
+const ble_uuid128_t kGemini3pStatusUuid = BLE_UUID128_INIT(
+    0x06, 0xde, 0xc0, 0x70, 0x65, 0x1b, 0xf8, 0xa0,
+    0x44, 0x4b, 0x6d, 0x8f, 0x20, 0x6c, 0x8b, 0x7d);
+int s_gemini_status_marker;
+int s_gemini3p_status_marker;
+uint16_t s_gemini_status_value_handle = 0;
+uint16_t s_gemini3p_status_value_handle = 0;
 int s_codex_status_marker;
 int s_claude_status_marker;
 int s_claude_detail_marker;
@@ -193,6 +203,10 @@ int status_access(uint16_t conn_handle, uint16_t,
         result = codex_usage_state_submit(text, copied, monotonic_ms());
     } else if (arg == &s_claude_status_marker) {
         result = claude_usage_state_submit(text, copied, monotonic_ms());
+    } else if (arg == &s_gemini_status_marker) {
+        result = gemini_usage_state_submit(text, copied, monotonic_ms());
+    } else if (arg == &s_gemini3p_status_marker) {
+        result = gemini3p_usage_state_submit(text, copied, monotonic_ms());
     } else {
         return BLE_ATT_ERR_UNLIKELY;
     }
@@ -280,6 +294,28 @@ const ble_gatt_chr_def kCharacteristics[] = {
                  BLE_GATT_CHR_F_WRITE_AUTHEN,
         .min_key_size = 16,
         .val_handle = &s_claude_detail_value_handle,
+        .cpfd = nullptr,
+    },
+    {
+        .uuid = &kGeminiStatusUuid.u,
+        .access_cb = status_access,
+        .arg = &s_gemini_status_marker,
+        .descriptors = nullptr,
+        .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_ENC |
+                 BLE_GATT_CHR_F_WRITE_AUTHEN,
+        .min_key_size = 16,
+        .val_handle = &s_gemini_status_value_handle,
+        .cpfd = nullptr,
+    },
+    {
+        .uuid = &kGemini3pStatusUuid.u,
+        .access_cb = status_access,
+        .arg = &s_gemini3p_status_marker,
+        .descriptors = nullptr,
+        .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_ENC |
+                 BLE_GATT_CHR_F_WRITE_AUTHEN,
+        .min_key_size = 16,
+        .val_handle = &s_gemini3p_status_value_handle,
         .cpfd = nullptr,
     },
     {},

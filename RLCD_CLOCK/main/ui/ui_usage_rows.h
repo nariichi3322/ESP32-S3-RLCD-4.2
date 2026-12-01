@@ -22,6 +22,7 @@ struct UsageRow {
 
 struct UsageBottom {
     lv_obj_t *title = nullptr;
+    lv_obj_t *title1 = nullptr;  // second-line label, e.g. PAID / GRANTS
     lv_obj_t *left[2]{};
     lv_obj_t *right[2]{};
     lv_obj_t *message = nullptr;
@@ -31,6 +32,9 @@ struct UsageBottom {
 };
 
 lv_obj_t *usage_content_container(lv_obj_t *screen);
+// The page name sits above the rows so Codex, Claude and Gemini pages are told apart at a glance.
+inline constexpr int kUsageRowY[3] = {40, 82, 124};
+lv_obj_t *usage_page_title_create(lv_obj_t *parent, const char *text);
 UsageRow usage_row_create(lv_obj_t *parent, int y, const char *title,
                           bool meter, int sub_offset = 20);
 bool usage_row_update(UsageRow &row, const char *value, const char *sub,
@@ -46,8 +50,10 @@ struct UsageStats {
 };
 UsageStats usage_format_stats(const CodexUsageStateData &view, bool include_estimate);
 void usage_bottom_create(lv_obj_t *parent, UsageBottom &bottom);
+// Outside Stats, `title` labels the first line and `title1` the second line.
 bool usage_bottom_update(UsageBottom &bottom, UsageBottomSection section,
-                         const char *title, const char *left0, const char *right0,
+                         const char *title, const char *title1,
+                         const char *left0, const char *right0,
                          const char *left1, const char *right1,
                          const char *message, bool hide_title,
                          const char *today, const char *week, const char *running);

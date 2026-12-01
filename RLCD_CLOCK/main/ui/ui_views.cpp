@@ -261,7 +261,9 @@ void ui_task(void *)
             CodexUsageLinkState::Disconnected);
         CodexUsageSnapshotView codex_view{};
         const bool codex_view_copied =
-            active_page == kWorkPageClaudeUsage
+            active_page == kWorkPageGeminiUsage
+                ? gemini_usage_snapshot_copy(&codex_view)
+                : active_page == kWorkPageClaudeUsage
                 ? claude_usage_snapshot_copy(&codex_view)
                 : codex_usage_snapshot_copy(&codex_view);
         if (codex_view_copied) {

@@ -4,6 +4,7 @@
 #include "codex_usage_state.h"
 #include "ui_codex_usage.h"
 #include "ui_claude_usage.h"
+#include "ui_gemini_usage.h"
 #include "ui_clock_runtime.h"
 #include "ui_clock_time.h"
 #include "ui_aggregate_clock.h"
@@ -38,6 +39,12 @@ bool update_visible_usage_pages(const struct tm &local,
             changed |= update_claude_usage_page(local,
                                                 view,
                                                 codex_feature_enabled);
+        }
+    }
+    if (state.gemini_usage) {
+        CodexUsageSnapshotView view{}, third_party{};
+        if (gemini_usage_snapshot_copy(&view) && gemini3p_usage_snapshot_copy(&third_party)) {
+            changed |= update_gemini_usage_page(local, view, third_party, codex_feature_enabled);
         }
     }
     return changed;

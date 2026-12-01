@@ -23,6 +23,9 @@ int main()
     assert(!codex_ble_page_decision(kWorkPageClaudeUsage, true, false, false,
                                     false, false, kOtaIdle).should_run);
 
+    assert(codex_ble_page_decision(kWorkPageGeminiUsage, false, false, false,
+                                   false, false, kOtaIdle).should_run);
+
     // A normal page transition is graceful, not an immediate stop.
     const CodexBlePageDecision ordinary_page = codex_ble_page_decision(
         kWorkPageWeatherClock,

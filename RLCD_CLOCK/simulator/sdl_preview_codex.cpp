@@ -45,12 +45,13 @@ void row(lv_obj_t *screen, int y, const char *title, const char *value,
     label(screen, 96, y + (meter ? 20 : 2), meter ? 286 : 200, 19, sub, ui_font(UiFontRole::Body16));
 }
 
-void bottom(lv_obj_t *screen, bool stats, const char *title,
+void bottom(lv_obj_t *screen, bool stats, const char *title, const char *title1,
             const char *left0, const char *right0, const char *left1,
             const char *right1, const CodexPreviewFixture &fixture)
 {
     sdl_preview_widgets::make_black_bar(screen, 18, 67 + 176, 364, 1);
     label(screen, 18, 67 + 183, 78, 19, title, ui_font(UiFontRole::Body16));
+    if (!stats) label(screen, 18, 67 + 205, 78, 19, title1, ui_font(UiFontRole::Body16));
     if (stats) {
         const UiTextId titles[] = {UiTextId::CodexToday, UiTextId::CodexSevenDays,
                                    UiTextId::UsageRunning};
@@ -67,14 +68,14 @@ void bottom(lv_obj_t *screen, bool stats, const char *title,
         const char *left[] = {left0, left1};
         const char *right[] = {right0, right1};
         for (int i = 0; i < 2; ++i) {
-            label(screen, 96, 250 + i * 22, 155, 19, left[i], ui_font(UiFontRole::Body16));
-            lv_obj_t *date = label(screen, 253, 250 + i * 22, 129, 19,
+            label(screen, 96, 250 + i * 22, 140, 19, left[i], ui_font(UiFontRole::Body16));
+            lv_obj_t *date = label(screen, 238, 250 + i * 22, 144, 19,
                                    right[i], ui_font(UiFontRole::Body16));
             lv_obj_set_style_text_align(date, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
         }
     }
     for (int i = 0; i < 2; ++i) {
-        lv_obj_t *square = sdl_preview_widgets::make_bar(screen, 18 + i * 12, 279, 8, 8);
+        lv_obj_t *square = sdl_preview_widgets::make_bar(screen, 362 + i * 12, 67 + 166, 8, 8);
         lv_obj_set_style_radius(square, 0, LV_PART_MAIN);
         lv_obj_set_style_border_width(square, 1, LV_PART_MAIN);
         lv_obj_set_style_border_color(square, lv_color_black(), LV_PART_MAIN);
@@ -138,51 +139,53 @@ void build_codex_preview_body(lv_obj_t *screen, const char *mode)
     const bool primary = fixture.data_valid;
     snprintf(value, sizeof(value), primary ? "%u%%" : "--", static_cast<unsigned>(fixture.remaining_percent));
     snprintf(sub, sizeof(sub), ui_format(UiTextId::CodexResetFormat), fixture.reset);
-    row(screen, claude ? 6 : 8, ui_text(UiTextId::UsageFiveHours), value, sub,
+    label(screen, 18, 67, 200, 36, ui_text(claude ? UiTextId::Claude : UiTextId::Codex),
+          &lv_font_montserrat_32);
+    row(screen, 40, ui_text(UiTextId::UsageFiveHours), value, sub,
         primary ? fixture.remaining_percent : 0, true);
     snprintf(value, sizeof(value), fixture.secondary_available ? "%u%%" : "--",
              static_cast<unsigned>(fixture.secondary_remaining_percent));
     snprintf(sub, sizeof(sub), ui_format(UiTextId::CodexResetFormat), fixture.secondary_reset);
     const char *second_title = strcmp(fixture.secondary_window, "30d") == 0
                                    ? "30d" : ui_text(UiTextId::UsageSevenDays);
-    row(screen, claude ? 48 : 56, second_title, value, sub,
+    row(screen, 82, second_title, value, sub,
         fixture.secondary_available ? fixture.secondary_remaining_percent : 0, true);
     if (claude) {
         snprintf(sub, sizeof(sub), detail_valid ? ui_format(UiTextId::CodexResetFormat) : "%s",
                  detail_valid ? "3d 4h" : "");
-        row(screen, 90, ui_text(UiTextId::UsageFable), detail_valid ? "88%" : "--",
+        row(screen, 124, ui_text(UiTextId::UsageFable), detail_valid ? "88%" : "--",
             sub, detail_valid ? 88 : 0, true);
-        if (detail_valid) snprintf(sub, sizeof(sub), ui_format(UiTextId::UsageRemainingBoth), "$32.14", "$40.00");
-        else sub[0] = '\0';
-        row(screen, 132, ui_text(UiTextId::UsagePaid), detail_valid ? "80%" : "--",
-            sub, detail_valid ? 80 : 0, true);
-    } else {
-        const char *paid = fixture.data_valid
-                               ? (strcmp(fixture.paid, "UNLIM") == 0
-                                      ? ui_text(UiTextId::CodexUnlimited) : fixture.paid)
-                               : ui_text(UiTextId::UiPlaceholder);
-        row(screen, 104, ui_text(UiTextId::UsagePaid), paid,
-            ui_text(UiTextId::UsageBalance), 0, false);
     }
     char left[128] = "";
     char right[96] = "";
     char left2[128] = "";
     char right2[96] = "";
     char title[64];
-    snprintf(title, sizeof(title), "%s", ui_text(stats ? UiTextId::UsageStats : UiTextId::UsageGrants));
+    // Outside Stats the bottom lines are labelled PAID and GRANTS; the Claude fixture has
+    // two grants but only the first fits, so its label gets "+".
+    snprintf(title, sizeof(title), "%s", ui_text(stats ? UiTextId::UsageStats : UiTextId::UsagePaid));
+    char grants_title[64];
+    snprintf(grants_title, sizeof(grants_title), "%s%s", ui_text(UiTextId::UsageGrants),
+             claude && detail_valid ? "+" : "");
+    // Paid sits on the first bottom line of both pages, mirroring the firmware layout.
     if (claude && detail_valid) {
-        snprintf(left, sizeof(left), ui_format(UiTextId::UsageGrantCount), ui_text(UiTextId::UsageGrantFull), "1");
-        snprintf(right, sizeof(right), ui_format(UiTextId::UsageExpires), "12/10");
-        snprintf(left2, sizeof(left2), ui_format(UiTextId::UsageGrantCount), ui_text(UiTextId::UsageGrantFable), "1");
-        snprintf(right2, sizeof(right2), ui_format(UiTextId::UsageExpires), "3/9");
+        snprintf(left, sizeof(left), "80%%");
+        snprintf(right, sizeof(right), "$32.14 / $40.00");
+        snprintf(left2, sizeof(left2), ui_format(UiTextId::UsageGrantCount), ui_text(UiTextId::UsageGrantFull), "1");
+        snprintf(right2, sizeof(right2), ui_format(UiTextId::UsageExpires), "12/10");
     } else if (claude || !fixture.data_valid) {
-        snprintf(left, sizeof(left), "--");
+        // Claude puts the missing spend in the right column; Codex puts its balance on the left.
+        snprintf(claude ? right : left, claude ? sizeof(right) : sizeof(left), "--");
+        snprintf(left2, sizeof(left2), "--");
     } else {
+        const char *paid = strcmp(fixture.paid, "UNLIM") == 0
+                               ? ui_text(UiTextId::CodexUnlimited) : fixture.paid;
+        snprintf(left, sizeof(left), "%s", paid);
         char count[16];
         snprintf(count, sizeof(count), "%u", static_cast<unsigned>(fixture.reset_credits));
-        snprintf(left, sizeof(left), ui_format(UiTextId::UsageGrantCount), ui_text(UiTextId::UsageAvailable), count);
-        snprintf(right, sizeof(right), ui_format(UiTextId::UsageNearestExpires), "12/10");
+        snprintf(left2, sizeof(left2), ui_format(UiTextId::UsageGrantCount), ui_text(UiTextId::UsageAvailable), count);
+        snprintf(right2, sizeof(right2), ui_format(UiTextId::UsageNearestExpires), "12/10");
     }
-    bottom(screen, stats, title, left, right, left2, right2, fixture);
+    bottom(screen, stats, title, grants_title, left, right, left2, right2, fixture);
     if (sdl_preview_mode::is(mode, "codex_pairing")) pairing_overlay();
 }

@@ -677,6 +677,9 @@ enum class UiTextId : uint16_t {
     UsageNotLoggedIn,
     UsageClaudeNotLoggedIn,
     UsageRunning,
+    Gemini,
+    Usage3pFiveHours,
+    Usage3pSevenDays,
     Count,
 };
 

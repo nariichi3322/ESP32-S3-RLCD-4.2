@@ -19,6 +19,10 @@ uint8_t g_v6_order[network_page_storage::kLegacyV6WorkPageCount] = {};
 bool g_have_v6_order = false;
 uint8_t g_v7_order[network_page_storage::kLegacyV7WorkPageCount] = {};
 bool g_have_v7_order = false;
+uint8_t g_v8_order[network_page_storage::kLegacyV8WorkPageCount] = {};
+bool g_have_v8_order = false;
+bool g_have_v9_mask = false;
+uint16_t g_v9_mask = 0;
 bool g_have_v8_mask = false;
 uint16_t g_v8_mask = 0;
 bool g_have_v6_mask = false;
@@ -47,6 +51,8 @@ void reset_store()
     memset(g_v7_order, 0, sizeof(g_v7_order));
     g_have_v7_order = false;
     g_have_v8_mask = false;
+    g_have_v9_mask = false;
+    g_have_v8_order = false;
     g_have_v6_mask = g_have_v5_mask = g_have_v4_mask = false;
     g_have_v7_mask = false;
     g_set_blob_result = ESP_OK;
@@ -63,6 +69,10 @@ WorkPageMask normalize_work_page_enabled_mask(WorkPageMask page_mask)
 esp_err_t nvs_get_u16(nvs_handle_t, const char *key, uint16_t *out)
 {
     if (!key || !out) return ESP_ERR_INVALID_ARG;
+    if (strcmp(key, network_page_storage::kPageMaskV9Key) == 0 && g_have_v9_mask) {
+        *out = g_v9_mask;
+        return ESP_OK;
+    }
     if (strcmp(key, network_page_storage::kPageMaskV8Key) == 0 && g_have_v8_mask) {
         *out = g_v8_mask;
         return ESP_OK;
@@ -106,6 +116,13 @@ esp_err_t nvs_get_blob(nvs_handle_t, const char *key, void *out, size_t *len)
         return ESP_OK;
     }
     if (strcmp(key, network_page_storage::kPageOrderV8Key) == 0) {
+        if (!g_have_v8_order) return ESP_ERR_NVS_NOT_FOUND;
+        if (*len < sizeof(g_v8_order)) return ESP_FAIL;
+        memcpy(out, g_v8_order, sizeof(g_v8_order));
+        *len = sizeof(g_v8_order);
+        return ESP_OK;
+    }
+    if (strcmp(key, network_page_storage::kPageOrderV9Key) == 0) {
         if (!g_have_saved_order) {
             return ESP_ERR_NVS_NOT_FOUND;
         }
@@ -151,7 +168,7 @@ esp_err_t nvs_set_blob(nvs_handle_t, const char *key, const void *value, size_t 
         return g_set_blob_result;
     }
     if (!key ||
-        strcmp(key, network_page_storage::kPageOrderV8Key) != 0 ||
+        strcmp(key, network_page_storage::kPageOrderV9Key) != 0 ||
         !value ||
         len != sizeof(g_saved_order)) {
         return ESP_ERR_INVALID_ARG;
@@ -164,32 +181,62 @@ esp_err_t nvs_set_blob(nvs_handle_t, const char *key, const void *value, size_t 
 int main()
 {
     constexpr nvs_handle_t kNvs = 1;
-    const uint8_t order[kWorkPageCount] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+    const uint8_t order[kWorkPageCount] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
 
     reset_store();
-    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x3ff);
+    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x7ff);
     g_have_v4_mask = true;
     g_v4_mask = 0x05;
-    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x3c5);
+    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x7c5);
     g_have_v5_mask = true;
     g_v5_mask = 0x12;
-    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x392);
+    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x792);
     g_have_v6_mask = true;
     g_v6_mask = 0x24;
-    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x324);
+    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x724);
     g_have_v7_mask = true;
     g_v7_mask = 0x181;
     // V7 predates Claude: migration enables the new page by default.
-    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x381);
+    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x781);
     g_v7_mask = 0x200;
-    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x324);
+    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x724);
     g_v7_mask = 0x181;
     g_have_v8_mask = true;
     g_v8_mask = 0x181;
-    // V8 is authoritative: a disabled Claude page stays disabled.
+    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x581);
+    g_have_v9_mask = true;
+    g_v9_mask = 0x181;
     assert(network_page_storage::read_saved_page_mask(kNvs) == 0x181);
+    g_v9_mask = 0x800;
+    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x581);
     g_v8_mask = 0x400;
-    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x381);
+    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x781);
+
+    reset_store();
+    const uint8_t v8_order[] = {9, 8, 7, 2, 0, 1, 3, 4, 5, 6};
+    memcpy(g_v8_order, v8_order, sizeof(v8_order));
+    g_have_v8_order = true;
+    g_have_v9_mask = true; g_v9_mask = 0x181;
+    g_have_v8_mask = true; g_v8_mask = 0x100;
+    assert(network_page_storage::read_saved_page_mask(kNvs) == 0x181);
+    uint8_t v8_migrated[kWorkPageCount] = {};
+    assert(network_page_storage::read_saved_page_order(kNvs, v8_migrated, sizeof(v8_migrated)));
+    assert(memcmp(v8_migrated, v8_order, sizeof(v8_order)) == 0 && v8_migrated[10] == 10);
+    g_have_saved_order = true;
+    memcpy(g_saved_order, order, sizeof(order));
+    assert(network_page_storage::read_saved_page_order(kNvs, v8_migrated, sizeof(v8_migrated)));
+    assert(memcmp(v8_migrated, order, sizeof(order)) == 0);
+    g_saved_order[0] = g_saved_order[1];
+    assert(network_page_storage::read_saved_page_order(kNvs, v8_migrated, sizeof(v8_migrated)));
+    assert(memcmp(v8_migrated, v8_order, sizeof(v8_order)) == 0);
+    g_saved_order_len = 10;
+    assert(network_page_storage::read_saved_page_order(kNvs, v8_migrated, sizeof(v8_migrated)));
+    g_saved_order_len = 12;
+    assert(network_page_storage::read_saved_page_order(kNvs, v8_migrated, sizeof(v8_migrated)));
+    bool saved_changed = false;
+    assert(network_page_storage::write_work_page_order_nvs(kNvs, ESP_OK, order, sizeof(order), &saved_changed) == ESP_OK);
+    assert(saved_changed && memcmp(g_v8_order, v8_order, sizeof(v8_order)) == 0);
+    assert(g_have_v8_mask && g_v8_mask == 0x100);
 
     reset_store();
     const uint8_t v6_order[network_page_storage::kLegacyV6WorkPageCount] =
@@ -215,9 +262,15 @@ int main()
         kNvs, migrated_v7_order, sizeof(migrated_v7_order)));
     assert(memcmp(migrated_v7_order, v7_order, sizeof(v7_order)) == 0);
     assert(migrated_v7_order[kWorkPageClaudeUsage] == kWorkPageClaudeUsage);
+    memcpy(g_v8_order, v8_order, sizeof(v8_order));
+    g_v8_order[0] = g_v8_order[1];
+    g_have_v8_order = true;
+    assert(network_page_storage::read_saved_page_order(kNvs, migrated_v7_order, sizeof(migrated_v7_order)));
+    assert(memcmp(migrated_v7_order, v7_order, sizeof(v7_order)) == 0);
+    g_have_v8_order = false;
 
     // A corrupt V8 order falls back to the migrated V7 order, not V6.
-    const uint8_t corrupt_v8[kWorkPageCount] = {0, 0, 2, 3, 4, 5, 6, 7, 8, 9};
+    const uint8_t corrupt_v8[kWorkPageCount] = {0, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     memcpy(g_saved_order, corrupt_v8, sizeof(corrupt_v8));
     g_have_saved_order = true;
     memset(migrated_v7_order, 0, sizeof(migrated_v7_order));
@@ -249,7 +302,7 @@ int main()
 
     reset_store();
     const uint8_t malformed_order[kWorkPageCount] =
-        {0, 0, 2, 3, 4, 5, 6, 7, 8, 9};
+        {0, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     memcpy(g_saved_order, malformed_order, sizeof(malformed_order));
     g_have_saved_order = true;
     memcpy(g_v6_order, v6_order, sizeof(v6_order));
@@ -261,7 +314,7 @@ int main()
 
     reset_store();
     const uint8_t invalid_order[kWorkPageCount] =
-        {0, 0, 2, 3, 4, 5, 6, 7, 8, 9};
+        {0, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     bool changed = true;
     assert(network_page_storage::write_work_page_order_nvs(
                kNvs, ESP_OK, invalid_order, sizeof(invalid_order), &changed) ==
@@ -308,7 +361,7 @@ int main()
     reset_store();
     memcpy(g_saved_order, order, sizeof(order));
     g_have_saved_order = true;
-    uint8_t changed_order[kWorkPageCount] = {1, 0, 2, 3, 4, 5, 6, 7, 8, 9};
+    uint8_t changed_order[kWorkPageCount] = {1, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     g_set_blob_result = ESP_FAIL;
     changed = true;
     assert(network_page_storage::write_work_page_order_nvs(
@@ -322,7 +375,7 @@ int main()
     assert(changed);
     assert(g_set_blob_calls == 2);
     assert(memcmp(g_saved_order, changed_order, sizeof(changed_order)) == 0);
-    // Writes go only to V8; the V7 order stays intact for downgrade.
+    // Writes go only to V9; the V7 order stays intact for downgrade.
     assert(!g_have_v7_order);
     return 0;
 }

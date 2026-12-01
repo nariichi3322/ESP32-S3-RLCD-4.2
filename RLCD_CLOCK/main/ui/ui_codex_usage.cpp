@@ -10,6 +10,7 @@
 #include "ui_usage_bottom_mode.h"
 #include "ui_usage_rows.h"
 #include "ui_widgets.h"
+#include "ui_work_page_layout.h"
 #include "ui_work_status.h"
 #include "work_page_ids.h"
 
@@ -20,41 +21,53 @@
 namespace {
 lv_obj_t *s_online_content;
 lv_obj_t *s_offline_content;
-UsageRow s_rows[3];
+UsageRow s_rows[2];
 UsageBottom s_bottom;
 
+// Bottom lines are labelled PAID (credit balance) and GRANTS (reset credits).
 bool update_bottom(const CodexUsageSnapshotView &view, uint32_t now, bool time_valid)
 {
     const UsageBottomSection section = usage_bottom_section_load(UsagePage::Codex);
     const bool valid = view.snapshot_valid && view.data_valid;
-    const char *message = nullptr;
+    char paid[32] = "";
     char left[80] = "";
     char right[96] = "";
     if (!valid) {
-        message = ui_text(UiTextId::UiPlaceholder);
-    } else if (!view.snapshot.reset_credits) {
-        message = ui_text(UiTextId::UsageNoGrants);
+        // Keep the paid label visible while waiting for the first snapshot.
+        snprintf(paid, sizeof(paid), "%s", ui_text(UiTextId::UiPlaceholder));
+        snprintf(left, sizeof(left), "%s", ui_text(UiTextId::UiPlaceholder));
     } else {
-        char count[16];
-        snprintf(count, sizeof(count), "%u", view.snapshot.reset_credits);
-        snprintf(left, sizeof(left), ui_format(UiTextId::UsageGrantCount),
-                 ui_text(UiTextId::UsageAvailable), count);
-        const uint32_t expiry = codex_usage_countdown_seconds(
-            view.snapshot.next_credit_expiry_seconds, view.received_tick_ms, now);
-        const time_t wall_time = time_valid ? time(nullptr) : 0;
-        if (!view.snapshot.next_credit_expiry_seconds || !expiry || wall_time <= 0) {
-            snprintf(right, sizeof(right), "%s", ui_text(UiTextId::UiPlaceholder));
+        if (view.snapshot.paid_credits_state == CodexPaidCreditsState::Finite) {
+            codex_usage_format_credits(view.snapshot.paid_credits_balance, paid, sizeof(paid));
         } else {
-            char date[32];
-            usage_format_date(static_cast<uint64_t>(wall_time) + expiry, date, sizeof(date));
-            snprintf(right, sizeof(right), ui_format(UiTextId::UsageNearestExpires), date);
+            snprintf(paid, sizeof(paid), "%s",
+                     view.snapshot.paid_credits_state == CodexPaidCreditsState::Unlimited
+                         ? ui_text(UiTextId::CodexUnlimited) : ui_text(UiTextId::UiPlaceholder));
+        }
+        if (!view.snapshot.reset_credits) {
+            snprintf(left, sizeof(left), "%s", ui_text(UiTextId::UsageNoGrants));
+        } else {
+            char count[16];
+            snprintf(count, sizeof(count), "%u", view.snapshot.reset_credits);
+            snprintf(left, sizeof(left), ui_format(UiTextId::UsageGrantCount),
+                     ui_text(UiTextId::UsageAvailable), count);
+            const uint32_t expiry = codex_usage_countdown_seconds(
+                view.snapshot.next_credit_expiry_seconds, view.received_tick_ms, now);
+            const time_t wall_time = time_valid ? time(nullptr) : 0;
+            if (!view.snapshot.next_credit_expiry_seconds || !expiry || wall_time <= 0) {
+                snprintf(right, sizeof(right), "%s", ui_text(UiTextId::UiPlaceholder));
+            } else {
+                char date[32];
+                usage_format_date(static_cast<uint64_t>(wall_time) + expiry, date, sizeof(date));
+                snprintf(right, sizeof(right), ui_format(UiTextId::UsageNearestExpires), date);
+            }
         }
     }
     const UsageStats stats = usage_format_stats(view, true);
     return usage_bottom_update(s_bottom, section,
                                ui_text(section == UsageBottomSection::Stats
-                                           ? UiTextId::UsageStats : UiTextId::UsageGrants),
-                               left, right, "", "", message, false,
+                                           ? UiTextId::UsageStats : UiTextId::UsagePaid),
+                               ui_text(UiTextId::UsageGrants), paid, "", left, right, nullptr, false,
                                stats.today, stats.week, stats.running);
 }
 }
@@ -67,13 +80,15 @@ void build_codex_usage_page()
     set_work_page_root(kWorkPageCodexUsage, screen);
     build_work_page_battery_icon(screen, kWorkPageCodexUsage);
     build_work_page_status_bar(screen, kWorkPageCodexUsage, true, true);
-    make_black_bar(screen, 18, 65, 364, 2);
+    // Same top separator as the other work pages: solid line above the day progress bar.
+    make_black_bar(screen, ui_work_page_layout::kTopSeparatorX, ui_work_page_layout::kTopSeparatorY,
+                   ui_work_page_layout::kTopSeparatorWidth, ui_work_page_layout::kTopSeparatorHeight);
     s_online_content = usage_content_container(screen);
     s_offline_content = usage_content_container(screen);
     if (!s_online_content || !s_offline_content) return;
-    s_rows[0] = usage_row_create(s_online_content, 8, ui_text(UiTextId::UsageFiveHours), true);
-    s_rows[1] = usage_row_create(s_online_content, 56, ui_text(UiTextId::UsageSevenDays), true);
-    s_rows[2] = usage_row_create(s_online_content, 104, ui_text(UiTextId::UsagePaid), false, 2);
+    usage_page_title_create(s_online_content, ui_text(UiTextId::Codex));
+    s_rows[0] = usage_row_create(s_online_content, kUsageRowY[0], ui_text(UiTextId::UsageFiveHours), true);
+    s_rows[1] = usage_row_create(s_online_content, kUsageRowY[1], ui_text(UiTextId::UsageSevenDays), true);
     usage_bottom_create(s_online_content, s_bottom);
     lv_obj_t *offline_title = make_label_with_font(
         s_offline_content, 25, 56, 350, 34,
@@ -111,15 +126,6 @@ bool update_codex_usage_page(const struct tm &local,
                                view.snapshot.secondary_remaining_percent,
                                view.snapshot.secondary_quota_reset_seconds,
                                view.received_tick_ms, now);
-    char paid[32];
-    if (valid && view.snapshot.paid_credits_state == CodexPaidCreditsState::Finite) {
-        codex_usage_format_credits(view.snapshot.paid_credits_balance, paid, sizeof(paid));
-    } else {
-        snprintf(paid, sizeof(paid), "%s",
-                 valid && view.snapshot.paid_credits_state == CodexPaidCreditsState::Unlimited
-                     ? ui_text(UiTextId::CodexUnlimited) : ui_text(UiTextId::UiPlaceholder));
-    }
-    changed |= usage_row_update(s_rows[2], paid, ui_text(UiTextId::UsageBalance), 0, false);
     changed |= update_bottom(view, now, time_valid);
     return changed;
 }

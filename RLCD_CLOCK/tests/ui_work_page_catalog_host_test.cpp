@@ -37,6 +37,7 @@ void expect_default_order()
         kWorkPageAggregateClock,
         kWorkPageCodexUsage,
         kWorkPageClaudeUsage,
+        kWorkPageGeminiUsage,
     };
     uint8_t actual[kWorkPageCount] = {};
     assert(work_page_order_copy(actual, sizeof(actual)));
@@ -56,6 +57,7 @@ void expect_order_policy_boundaries()
         kWorkPageAggregateClock,
         kWorkPageCodexUsage,
         kWorkPageClaudeUsage,
+        kWorkPageGeminiUsage,
     };
     assert(!work_page_order_policy::order_is_valid(nullptr, kWorkPageCount));
     assert(!work_page_order_policy::order_is_valid(default_order,
@@ -91,6 +93,7 @@ void expect_order_policy_boundaries()
         kWorkPageAggregateClock,
         kWorkPageCodexUsage,
         kWorkPageClaudeUsage,
+        kWorkPageGeminiUsage,
     };
     const WorkPageMask enabled = page_bit(kWorkPageXiaozhiAI) |
                             page_bit(kWorkPageHistory) |
@@ -144,6 +147,7 @@ void expect_order_policy_boundaries()
         kWorkPageAggregateClock,
         kWorkPageCodexUsage,
         kWorkPageClaudeUsage,
+        kWorkPageGeminiUsage,
     };
     memcpy(swap_candidate, preserved_candidate, sizeof(swap_candidate));
     assert(!work_page_order_policy::swap_entries_preserving_home(
@@ -195,6 +199,7 @@ int main()
         "聚合時鐘",
         "Codex",
         "Claude",
+        "Gemini",
     };
     const WorkPageDataRequirements expected_data[kWorkPageCount] = {
         {true, false, false, false},
@@ -205,6 +210,7 @@ int main()
         {false, false, false, false},
         {false, false, false, false},
         {true, true, false, false},
+        {false, false, false, false},
         {false, false, false, false},
         {false, false, false, false},
     };
@@ -304,7 +310,8 @@ int main()
             page_bit(kWorkPageCalendar) |
             page_bit(kWorkPageHistory) |
             page_bit(kWorkPageCodexUsage) |
-            page_bit(kWorkPageClaudeUsage)));
+            page_bit(kWorkPageClaudeUsage) |
+            page_bit(kWorkPageGeminiUsage)));
     assert(work_page_mask_for_offline_mode(local_pages |
                                            page_bit(kWorkPageWeatherClock)) ==
            local_pages);
@@ -333,6 +340,7 @@ int main()
         kWorkPageAggregateClock,
         kWorkPageCodexUsage,
         kWorkPageClaudeUsage,
+        kWorkPageGeminiUsage,
     };
     work_page_order_replace(xiaozhi_first, sizeof(xiaozhi_first));
     uint8_t normalized[kWorkPageCount] = {};
@@ -379,6 +387,7 @@ int main()
         kWorkPageAggregateClock,
         kWorkPageCodexUsage,
         kWorkPageClaudeUsage,
+        kWorkPageGeminiUsage,
     };
     const uint8_t alternate_order[kWorkPageCount] = {
         kWorkPageHistory,
@@ -391,6 +400,7 @@ int main()
         kWorkPageAggregateClock,
         kWorkPageCodexUsage,
         kWorkPageClaudeUsage,
+        kWorkPageGeminiUsage,
     };
     work_page_enabled_mask_store(all_pages);
     std::atomic<bool> writer_done{false};

@@ -33,3 +33,10 @@ ClaudeDetailParseResult claude_detail_state_submit(const uint8_t *payload,
                                                    size_t payload_size,
                                                    uint32_t now_tick_ms);
 bool claude_detail_snapshot_copy(ClaudeDetailSnapshotView *out);
+
+CodexUsageParseResult gemini_usage_state_submit(const char *payload, size_t size,
+                                                uint32_t now, bool *changed = nullptr);
+CodexUsageParseResult gemini3p_usage_state_submit(const char *payload, size_t size,
+                                                  uint32_t now, bool *changed = nullptr);
+bool gemini_usage_snapshot_copy(CodexUsageSnapshotView *out);
+bool gemini3p_usage_snapshot_copy(CodexUsageSnapshotView *out);

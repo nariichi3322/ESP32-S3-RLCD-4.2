@@ -671,3 +671,6 @@ UI_CATALOG("無重設額度", "无重置额度", "NO GRANTS", "リセットな�
 UI_CATALOG("未登入", "未登录", "NO LOGIN", "未ログイン"),
 UI_CATALOG("Claude 未登入", "Claude 未登录", "Claude not logged in", "Claude 未ログイン"),
 UI_CATALOG("正在執行", "正在运行", "RUNNING", "実行中"),
+UI_CATALOG("Gemini", "Gemini", "Gemini", "Gemini"),
+UI_CATALOG("3P 5 小時", "3P 5 小时", "3P 5H", "3P 5時間"),
+UI_CATALOG("3P 7 天", "3P 7 天", "3P 7D", "3P 7日"),

@@ -16,7 +16,7 @@ struct WebDemoState {
     int volume = 80, sound = 0, rotation = 0, weather = 0, conversation = 0;
     double conversation_until = 0;
     bool pomodoro_completed = false;
-    std::array<int, kWorkPageCount> order{{0,1,2,3,4,5,6,7}};
+    std::array<int, kWorkPageCount> order{{0,1,2,3,4,5,6,7,8,9,10}};
     uint8_t enabled = 255;
     bool dirty = true, confirming = false, pending = false;
     double last_input = 0, feedback_until = 0, complete_at = 0, operation_started = 0, return_block = 0;

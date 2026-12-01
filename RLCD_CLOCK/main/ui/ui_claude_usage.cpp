@@ -11,6 +11,7 @@
 #include "ui_usage_bottom_mode.h"
 #include "ui_usage_rows.h"
 #include "ui_widgets.h"
+#include "ui_work_page_layout.h"
 #include "ui_work_status.h"
 #include "work_page_ids.h"
 
@@ -22,7 +23,7 @@
 namespace {
 lv_obj_t *s_online_content;
 lv_obj_t *s_offline_content;
-UsageRow s_rows[4];
+UsageRow s_rows[3];
 UsageBottom s_bottom;
 
 UiTextId grant_type(ClaudeDetailGrantType type)
@@ -72,22 +73,21 @@ bool update_fable(const ClaudeDetailView &detail, time_t wall_time)
     return usage_row_update(s_rows[2], value, reset, percent);
 }
 
-bool update_spend(const ClaudeDetailView &detail)
+// Paid spend fills the bottom line labelled PAID: "80%" | "$32.14 / $40.00".
+void format_spend(const ClaudeDetailView &detail, char *left, size_t left_size,
+                  char *right, size_t right_size)
 {
-    const char *value = ui_text(UiTextId::UiPlaceholder);
-    char value_buf[16];
-    char sub[192] = "";
-    int percent = 0;
-    bool show_meter = true;
+    snprintf(left, left_size, "%s", "");
+    snprintf(right, right_size, "%s", ui_text(UiTextId::UiPlaceholder));
     switch (detail.spend) {
     case ClaudeDetailSpendState::NotLoggedIn:
-        value = ui_text(UiTextId::UsageNotLoggedIn);
+        snprintf(right, right_size, "%s", ui_text(UiTextId::UsageNotLoggedIn));
         break;
     case ClaudeDetailSpendState::Disabled:
-        value = ui_text(UiTextId::UsageDisabled);
+        snprintf(right, right_size, "%s", ui_text(UiTextId::UsageDisabled));
         break;
     case ClaudeDetailSpendState::Value: {
-        // With a cap, show what is left so the meter shrinks like the quota rows.
+        // With a cap, show what is left, like the quota rows.
         const uint64_t shown = !detail.spend_limit ? detail.spend_used
                                : detail.spend_used >= detail.spend_limit ? 0
                                : detail.spend_limit - detail.spend_used;
@@ -107,64 +107,62 @@ bool update_spend(const ClaudeDetailView &detail)
             snprintf(limit_money, sizeof(limit_money), "%s", limit);
         }
         if (detail.spend_limit) {
-            percent = static_cast<int>(usage_spent_percent(shown, detail.spend_limit));
-            snprintf(value_buf, sizeof(value_buf), "%d%%", percent);
-            value = value_buf;
-            snprintf(sub, sizeof(sub), ui_format(UiTextId::UsageRemainingBoth),
-                     used_money, limit_money);
+            snprintf(left, left_size, "%u%%", usage_spent_percent(shown, detail.spend_limit));
+            snprintf(right, right_size, "%s / %s", used_money, limit_money);
         } else {
-            value = "";
-            show_meter = false;
-            snprintf(sub, sizeof(sub), ui_format(UiTextId::UsageSpentOne), used_money);
+            snprintf(right, right_size, ui_format(UiTextId::UsageSpentOne), used_money);
         }
         break;
     }
     default:
         break;
     }
-    return usage_row_update(s_rows[3], value, sub, percent, show_meter);
 }
 
 bool update_bottom(const ClaudeDetailView &detail, const CodexUsageSnapshotView &view)
 {
     const UsageBottomSection section = usage_bottom_section_load(UsagePage::Claude);
-    char title[64];
-    snprintf(title, sizeof(title), "%s%s",
-             ui_text(section == UsageBottomSection::Stats ? UiTextId::UsageStats : UiTextId::UsageGrants),
-             section == UsageBottomSection::Grants && detail.more ? "+" : "");
+    // Only the first grant fits under the paid line; "+" marks any further ones.
+    const bool more = detail.more || detail.grant_count > 1;
+    const char *title = ui_text(section == UsageBottomSection::Stats ? UiTextId::UsageStats
+                                                                      : UiTextId::UsagePaid);
+    char grants_title[64];
+    snprintf(grants_title, sizeof(grants_title), "%s%s", ui_text(UiTextId::UsageGrants),
+             more ? "+" : "");
     char left[2][128]{};
-    char right[2][96]{};
+    char right[2][160]{};
     const char *message = nullptr;
     bool hide_title = false;
+    format_spend(detail, left[0], sizeof(left[0]), right[0], sizeof(right[0]));
     switch (detail.grants) {
     case ClaudeDetailGrantsState::NotLoggedIn:
         message = ui_text(UiTextId::UsageClaudeNotLoggedIn);
         hide_title = true;
         break;
     case ClaudeDetailGrantsState::None:
-        message = ui_text(UiTextId::UsageNoGrants);
+        snprintf(left[1], sizeof(left[1]), "%s", ui_text(UiTextId::UsageNoGrants));
         break;
     case ClaudeDetailGrantsState::Value:
-        for (unsigned i = 0; i < detail.grant_count && i < 2; ++i) {
+        if (detail.grant_count) {
             char count[24];
             char date[32];
-            usage_format_uint64(detail.grant_rows[i].resets_left, count, sizeof(count));
-            snprintf(left[i], sizeof(left[i]), ui_format(UiTextId::UsageGrantCount),
-                     ui_text(grant_type(detail.grant_rows[i].type)), count);
-            usage_format_date(detail.grant_rows[i].ends_at, date, sizeof(date));
+            usage_format_uint64(detail.grant_rows[0].resets_left, count, sizeof(count));
+            snprintf(left[1], sizeof(left[1]), ui_format(UiTextId::UsageGrantCount),
+                     ui_text(grant_type(detail.grant_rows[0].type)), count);
+            usage_format_date(detail.grant_rows[0].ends_at, date, sizeof(date));
             if (strcmp(date, ui_text(UiTextId::UiPlaceholder)) == 0) {
-                snprintf(right[i], sizeof(right[i]), "%s", date);
+                snprintf(right[1], sizeof(right[1]), "%s", date);
             } else {
-                snprintf(right[i], sizeof(right[i]), ui_format(UiTextId::UsageExpires), date);
+                snprintf(right[1], sizeof(right[1]), ui_format(UiTextId::UsageExpires), date);
             }
         }
         break;
     default:
-        message = ui_text(UiTextId::UiPlaceholder);
+        snprintf(left[1], sizeof(left[1]), "%s", ui_text(UiTextId::UiPlaceholder));
         break;
     }
     const UsageStats stats = usage_format_stats(view, false);
-    return usage_bottom_update(s_bottom, section, title, left[0], right[0],
+    return usage_bottom_update(s_bottom, section, title, grants_title, left[0], right[0],
                                left[1], right[1], message, hide_title,
                                stats.today, stats.week, stats.running);
 }
@@ -178,15 +176,17 @@ void build_claude_usage_page()
     set_work_page_root(kWorkPageClaudeUsage, screen);
     build_work_page_battery_icon(screen, kWorkPageClaudeUsage);
     build_work_page_status_bar(screen, kWorkPageClaudeUsage, true, true);
-    make_black_bar(screen, 18, 65, 364, 2);
+    // Same top separator as the other work pages: solid line above the day progress bar.
+    make_black_bar(screen, ui_work_page_layout::kTopSeparatorX, ui_work_page_layout::kTopSeparatorY,
+                   ui_work_page_layout::kTopSeparatorWidth, ui_work_page_layout::kTopSeparatorHeight);
     s_online_content = usage_content_container(screen);
     s_offline_content = usage_content_container(screen);
     if (!s_online_content || !s_offline_content) return;
     const UiTextId titles[] = {UiTextId::UsageFiveHours, UiTextId::UsageSevenDays,
-                               UiTextId::UsageFable, UiTextId::UsagePaid};
-    const int ys[] = {6, 48, 90, 132};
-    for (int i = 0; i < 4; ++i) {
-        s_rows[i] = usage_row_create(s_online_content, ys[i], ui_text(titles[i]), true);
+                               UiTextId::UsageFable};
+    usage_page_title_create(s_online_content, ui_text(UiTextId::Claude));
+    for (int i = 0; i < 3; ++i) {
+        s_rows[i] = usage_row_create(s_online_content, kUsageRowY[i], ui_text(titles[i]), true);
     }
     usage_bottom_create(s_online_content, s_bottom);
     lv_obj_t *offline_title = make_label_with_font(
@@ -234,7 +234,6 @@ bool update_claude_usage_page(const struct tm &local,
                                view.snapshot.secondary_quota_reset_seconds,
                                view.received_tick_ms, now);
     changed |= update_fable(detail, time_valid ? time(nullptr) : 0);
-    changed |= update_spend(detail);
     changed |= update_bottom(detail, view);
     return changed;
 }

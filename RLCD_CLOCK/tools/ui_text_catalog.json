@@ -2179,6 +2179,9 @@
     { "id": "UsageNoGrants", "zh-TW": "無重設額度", "zh-CN": "无重置额度", "en": "NO GRANTS", "ja": "リセットなし" },
     { "id": "UsageNotLoggedIn", "zh-TW": "未登入", "zh-CN": "未登录", "en": "NO LOGIN", "ja": "未ログイン" },
     { "id": "UsageClaudeNotLoggedIn", "zh-TW": "Claude 未登入", "zh-CN": "Claude 未登录", "en": "Claude not logged in", "ja": "Claude 未ログイン" },
-    { "id": "UsageRunning", "zh-TW": "正在執行", "zh-CN": "正在运行", "en": "RUNNING", "ja": "実行中" }
+    { "id": "UsageRunning", "zh-TW": "正在執行", "zh-CN": "正在运行", "en": "RUNNING", "ja": "実行中" },
+    { "id": "Gemini", "zh-TW": "Gemini", "zh-CN": "Gemini", "en": "Gemini", "ja": "Gemini" },
+    { "id": "Usage3pFiveHours", "zh-TW": "3P 5 小時", "zh-CN": "3P 5 小时", "en": "3P 5H", "ja": "3P 5時間" },
+    { "id": "Usage3pSevenDays", "zh-TW": "3P 7 天", "zh-CN": "3P 7 天", "en": "3P 7D", "ja": "3P 7日" }
   ]
 }
