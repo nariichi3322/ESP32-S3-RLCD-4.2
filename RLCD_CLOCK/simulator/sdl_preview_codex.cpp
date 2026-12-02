@@ -68,8 +68,8 @@ void bottom(lv_obj_t *screen, bool stats, const char *title, const char *title1,
         const char *left[] = {left0, left1};
         const char *right[] = {right0, right1};
         for (int i = 0; i < 2; ++i) {
-            label(screen, 96, 250 + i * 22, 140, 19, left[i], ui_font(UiFontRole::Body16));
-            lv_obj_t *date = label(screen, 238, 250 + i * 22, 144, 19,
+            label(screen, 96, 250 + i * 22, 124, 19, left[i], ui_font(UiFontRole::Body16));
+            lv_obj_t *date = label(screen, 222, 250 + i * 22, 160, 19,
                                    right[i], ui_font(UiFontRole::Body16));
             lv_obj_set_style_text_align(date, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
         }

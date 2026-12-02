@@ -1244,14 +1244,14 @@
       "zh-TW": "%lu天 %lu小時",
       "zh-CN": "%lu天 %lu小时",
       "en": "%lud %luh",
-      "ja": "%lu日 %lu時間"
+      "ja": "%lu日%lu時間"
     },
     {
       "id": "CodexDurationHoursMinutes",
       "zh-TW": "%lu小時 %lu分",
       "zh-CN": "%lu小时 %lu分",
       "en": "%luh %lum",
-      "ja": "%lu時間 %lu分"
+      "ja": "%lu時間%lu分"
     },
     {
       "id": "CodexDurationMinutes",
@@ -2167,9 +2167,9 @@
     { "id": "UsageGrants", "zh-TW": "重設額度", "zh-CN": "重置额度", "en": "GRANTS", "ja": "リセット" },
     { "id": "UsageStats", "zh-TW": "使用統計", "zh-CN": "使用统计", "en": "STATS", "ja": "利用統計" },
     { "id": "UsageGrantFull", "zh-TW": "完整重設", "zh-CN": "完整重置", "en": "FULL", "ja": "全リセット" },
-    { "id": "UsageGrantFable", "zh-TW": "Fable 重設", "zh-CN": "Fable 重置", "en": "FABLE", "ja": "Fable リセット" },
+    { "id": "UsageGrantFable", "zh-TW": "Fable 重設", "zh-CN": "Fable 重置", "en": "FABLE", "ja": "Fable" },
     { "id": "UsageGrantPartial", "zh-TW": "部分重設", "zh-CN": "部分重置", "en": "PARTIAL", "ja": "一部リセット" },
-    { "id": "UsageGrantOther", "zh-TW": "其他重設", "zh-CN": "其他重置", "en": "OTHER", "ja": "その他リセット" },
+    { "id": "UsageGrantOther", "zh-TW": "其他重設", "zh-CN": "其他重置", "en": "OTHER", "ja": "その他" },
     { "id": "UsageGrantCount", "zh-TW": "%s x%s", "zh-CN": "%s x%s", "en": "%s x%s", "ja": "%s x%s" },
     { "id": "UsageAvailable", "zh-TW": "可用", "zh-CN": "可用", "en": "AVAILABLE", "ja": "利用可" },
     { "id": "UsageExpires", "zh-TW": "%s 到期", "zh-CN": "%s 到期", "en": "%s EXP", "ja": "%s 期限" },

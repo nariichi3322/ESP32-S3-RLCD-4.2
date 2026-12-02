@@ -164,8 +164,8 @@ void usage_bottom_create(lv_obj_t *parent, UsageBottom &bottom)
     bottom.title1 = body_label(parent, 18, 205, 78, 19, "");
     // Left labels are short ("PAID 80%", "FULL x1"); the right column holds amounts and countdowns.
     for (int i = 0; i < 2; ++i) {
-        bottom.left[i] = body_label(parent, 96, 183 + i * 22, 140, 19, "");
-        bottom.right[i] = body_label(parent, 238, 183 + i * 22, 144, 19, "");
+        bottom.left[i] = body_label(parent, 96, 183 + i * 22, 124, 19, "");
+        bottom.right[i] = body_label(parent, 222, 183 + i * 22, 160, 19, "");
         if (bottom.right[i]) {
             lv_obj_set_style_text_align(bottom.right[i], LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
         }
