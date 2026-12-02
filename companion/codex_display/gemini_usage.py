@@ -105,7 +105,9 @@ class GeminiSnapshotCache:
                 process = await asyncio.create_subprocess_exec(
                     self.binary, "-p", "/usage", "--output-format", "json",
                     stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE, **options)
+                    stderr=asyncio.subprocess.PIPE,
+                    # agy's updater opens a visible console every 15 min; "1" is ignored, only "true" works.
+                    env={**os.environ, "AGY_CLI_DISABLE_AUTO_UPDATE": "true"}, **options)
                 try:
                     stdout, _ = await asyncio.wait_for(process.communicate(), 30)
                 except (asyncio.TimeoutError, asyncio.CancelledError):

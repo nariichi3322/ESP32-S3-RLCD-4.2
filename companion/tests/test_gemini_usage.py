@@ -55,6 +55,14 @@ class GeminiTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             parse_usage(data)
 
+    async def test_poll_disables_agy_auto_update(self):
+        runner = AsyncMock(return_value=Process())
+        with patch('companion.codex_display.gemini_usage.asyncio.create_subprocess_exec', runner), \
+                patch.dict('os.environ', {'AGY_CLI_DISABLE_AUTO_UPDATE': '1', 'RLCD_TEST_KEEP': 'x'}):
+            await GeminiSnapshotCache('fake').poll()
+        env = runner.call_args.kwargs['env']
+        self.assertEqual((env['AGY_CLI_DISABLE_AUTO_UPDATE'], env['RLCD_TEST_KEEP']), ('true', 'x'))
+
     async def test_failures_keep_last_good_data(self):
         cache = GeminiSnapshotCache('fake')
         cache.buckets = parse_usage(DATA)
