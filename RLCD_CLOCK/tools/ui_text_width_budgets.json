@@ -1,0 +1,300 @@
+[
+  {
+    "name": "UsageFiveHours",
+    "id": "UsageFiveHours",
+    "font": "body16",
+    "max_px": 78
+  },
+  {
+    "name": "UsageSevenDays",
+    "id": "UsageSevenDays",
+    "font": "body16",
+    "max_px": 78
+  },
+  {
+    "name": "UsageFable",
+    "id": "UsageFable",
+    "font": "body16",
+    "max_px": 78
+  },
+  {
+    "name": "Usage3pFiveHours",
+    "id": "Usage3pFiveHours",
+    "font": "body16",
+    "max_px": 78
+  },
+  {
+    "name": "Usage3pSevenDays",
+    "id": "Usage3pSevenDays",
+    "font": "body16",
+    "max_px": 78
+  },
+  {
+    "name": "UsagePaid",
+    "id": "UsagePaid",
+    "font": "body16",
+    "max_px": 78
+  },
+  {
+    "name": "UsageGrants",
+    "id": "UsageGrants",
+    "font": "body16",
+    "max_px": 78
+  },
+  {
+    "name": "UsageStats",
+    "id": "UsageStats",
+    "font": "body16",
+    "max_px": 78
+  },
+  {
+    "name": "UsageGrants plus",
+    "id": "UsageGrants",
+    "font": "body16",
+    "max_px": 78,
+    "suffix": "+"
+  },
+  {
+    "name": "UsageGrantFull x1",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      {
+        "id": "UsageGrantFull"
+      },
+      "1"
+    ]
+  },
+  {
+    "name": "UsageGrantFull x3",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      {
+        "id": "UsageGrantFull"
+      },
+      "3"
+    ]
+  },
+  {
+    "name": "UsageGrantFable x1",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      {
+        "id": "UsageGrantFable"
+      },
+      "1"
+    ]
+  },
+  {
+    "name": "UsageGrantFable x3",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      {
+        "id": "UsageGrantFable"
+      },
+      "3"
+    ]
+  },
+  {
+    "name": "UsageGrantPartial x1",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      {
+        "id": "UsageGrantPartial"
+      },
+      "1"
+    ]
+  },
+  {
+    "name": "UsageGrantPartial x3",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      {
+        "id": "UsageGrantPartial"
+      },
+      "3"
+    ]
+  },
+  {
+    "name": "UsageGrantOther x1",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      {
+        "id": "UsageGrantOther"
+      },
+      "1"
+    ]
+  },
+  {
+    "name": "UsageGrantOther x3",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      {
+        "id": "UsageGrantOther"
+      },
+      "3"
+    ]
+  },
+  {
+    "name": "UsageAvailable x1",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      {
+        "id": "UsageAvailable"
+      },
+      "1"
+    ]
+  },
+  {
+    "name": "UsageAvailable x3",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      {
+        "id": "UsageAvailable"
+      },
+      "3"
+    ]
+  },
+  {
+    "name": "No grants",
+    "id": "UsageNoGrants",
+    "font": "body16",
+    "max_px": 124
+  },
+  {
+    "name": "Percentage",
+    "id": "UsageGrantCount",
+    "font": "body16",
+    "max_px": 124,
+    "args": [
+      "100%",
+      ""
+    ]
+  },
+  {
+    "name": "CodexToday",
+    "id": "CodexToday",
+    "font": "body16",
+    "max_px": 90
+  },
+  {
+    "name": "CodexSevenDays",
+    "id": "CodexSevenDays",
+    "font": "body16",
+    "max_px": 90
+  },
+  {
+    "name": "UsageRunning",
+    "id": "UsageRunning",
+    "font": "body16",
+    "max_px": 94
+  },
+  {
+    "name": "Codex",
+    "id": "Codex",
+    "font": "montserrat_32",
+    "max_px": 200
+  },
+  {
+    "name": "Claude",
+    "id": "Claude",
+    "font": "montserrat_32",
+    "max_px": 200
+  },
+  {
+    "name": "Gemini",
+    "id": "Gemini",
+    "font": "montserrat_32",
+    "max_px": 200
+  },
+  {
+    "name": "Reset CodexDurationHoursMinutes",
+    "id": "CodexResetFormat",
+    "font": "body16",
+    "max_px": 160,
+    "args": [
+      {
+        "id": "CodexDurationHoursMinutes",
+        "args": [
+          23,
+          59
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Reset CodexDurationDaysHours",
+    "id": "CodexResetFormat",
+    "font": "body16",
+    "max_px": 160,
+    "args": [
+      {
+        "id": "CodexDurationDaysHours",
+        "args": [
+          6,
+          23
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Reset CodexDurationMinutes",
+    "id": "CodexResetFormat",
+    "font": "body16",
+    "max_px": 160,
+    "args": [
+      {
+        "id": "CodexDurationMinutes",
+        "args": [
+          59
+        ]
+      }
+    ]
+  },
+  {
+    "name": "UsageExpires",
+    "id": "UsageExpires",
+    "font": "body16",
+    "max_px": 160,
+    "args": [
+      "12/31"
+    ]
+  },
+  {
+    "name": "UsageNearestExpires",
+    "id": "UsageNearestExpires",
+    "font": "body16",
+    "max_px": 160,
+    "args": [
+      "12/31"
+    ]
+  },
+  {
+    "name": "Spent amount",
+    "id": "UsageSpentOne",
+    "font": "body16",
+    "max_px": 160,
+    "args": [
+      "$32.14"
+    ]
+  }
+]
