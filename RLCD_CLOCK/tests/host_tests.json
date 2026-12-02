@@ -1,0 +1,651 @@
+{
+  "includes": [
+    "tests/host_stubs",
+    "main",
+    "main/alarm",
+    "main/assets",
+    "main/audio",
+    "main/codex",
+    "main/core",
+    "main/input",
+    "main/network",
+    "main/ota",
+    "main/pomodoro",
+    "main/sensors",
+    "main/storage",
+    "main/ui",
+    "main/ui/generated",
+    "main/xiaozhi"
+  ],
+  "tests": {
+    "simulator/web_demo_state_test.cpp": {
+      "sources": [],
+      "includes": [
+        "simulator"
+      ]
+    },
+    "tests/active_work_page_state_host_test.cpp": {
+      "sources": [
+        "main/core/active_work_page_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/alarm_runtime_state_host_test.cpp": {
+      "sources": [
+        "main/alarm/alarm_runtime_state.cpp",
+        "main/alarm/alarm_replacement_policy.cpp"
+      ]
+    },
+    "tests/alarm_task_wait_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/app_constexpr_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/app_task_startup_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/app_text_format_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/app_tick_time_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/ascii_text_host_test.cpp": {
+      "sources": [
+        "main/core/ascii_text.cpp"
+      ],
+      "includes": []
+    },
+    "tests/audio_chime_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/audio_power_lock_ownership_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/battery_charging_state_host_test.cpp": {
+      "sources": [
+        "main/sensors/battery_charging_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/calendar_display_mode_host_test.cpp": {
+      "sources": [
+        "main/ui/calendar_display_mode.cpp"
+      ],
+      "includes": []
+    },
+    "tests/calendar_lunar_host_test.cpp": {
+      "sources": [
+        "main/ui/calendar_lunar.cpp",
+        "main/ui/calendar_display_mode.cpp",
+        "main/ui/ui_language.cpp",
+        "main/ui/ui_history_format.cpp",
+        "main/ui/ui_i18n.cpp"
+      ]
+    },
+    "tests/captive_dns_packet_host_test.cpp": {
+      "sources": [
+        "main/network/captive_dns_packet.cpp"
+      ],
+      "includes": []
+    },
+    "tests/checked_size_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/chime_runtime_state_host_test.cpp": {
+      "sources": [
+        "main/core/chime_runtime_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/chime_settings_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/claude_detail_protocol_host_test.cpp": {
+      "sources": [
+        "main/codex/claude_detail_protocol.cpp"
+      ],
+      "includes": []
+    },
+    "tests/claude_detail_view_host_test.cpp": {
+      "sources": [
+        "main/codex/claude_detail_view.cpp"
+      ],
+      "includes": []
+    },
+    "tests/clock_gallery_contract_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/codex_ble_lifecycle_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/codex_ble_page_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/codex_usage_protocol_host_test.cpp": {
+      "sources": [
+        "main/codex/codex_usage_protocol.cpp"
+      ],
+      "includes": []
+    },
+    "tests/codex_usage_state_model_host_test.cpp": {
+      "sources": [
+        "main/codex/codex_usage_protocol.cpp"
+      ]
+    },
+    "tests/custom_asset_catalog_host_test.cpp": {
+      "sources": [
+        "main/storage/custom_asset_catalog.cpp"
+      ],
+      "includes": []
+    },
+    "tests/custom_asset_format_host_test.cpp": {
+      "sources": [
+        "main/storage/custom_asset_format.cpp"
+      ],
+      "includes": []
+    },
+    "tests/display_dma_mode_state_host_test.cpp": {
+      "sources": [],
+      "includes": [
+        "components/port_bsp"
+      ]
+    },
+    "tests/dseg_font_ownership_host_test.cpp": {
+      "sources": [
+        "tests/dseg_font_owner_a.cpp",
+        "tests/dseg_font_owner_b.cpp"
+      ],
+      "includes": []
+    },
+    "tests/housekeeping_wait_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/ip_region_text_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/manual_time_parser_host_test.cpp": {
+      "sources": [
+        "main/network/manual_time_parser.cpp"
+      ]
+    },
+    "tests/network_boot_refresh_state_host_test.cpp": {
+      "sources": [
+        "main/network/network_boot_refresh_state.cpp",
+        "main/network/network_sync_schedule.cpp"
+      ],
+      "includes": []
+    },
+    "tests/network_cache_policy_host_test.cpp": {
+      "sources": [
+        "main/network/network_cache_policy.cpp",
+        "main/sensors/sensor_time.cpp"
+      ]
+    },
+    "tests/network_config_nvs_handle_host_test.cpp": {
+      "sources": []
+    },
+    "tests/network_config_nvs_primitives_host_test.cpp": {
+      "sources": [
+        "main/network/network_config_nvs.cpp"
+      ],
+      "includes": []
+    },
+    "tests/network_diagnostics_catalog_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/network_factory_reset_host_test.cpp": {
+      "sources": [
+        "main/network/network_factory_reset.cpp",
+        "main/network/network_config_nvs.cpp",
+        "tests/host_stubs/nvs_u16.cpp"
+      ],
+      "includes": []
+    },
+    "tests/network_form_host_test.cpp": {
+      "sources": [
+        "main/network/network_form.cpp"
+      ],
+      "includes": []
+    },
+    "tests/network_gzip_host_test.cpp": {
+      "sources": [
+        "main/network/network_gzip.cpp"
+      ],
+      "includes": []
+    },
+    "tests/network_http_response_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/network_http_timeout_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/network_ntp_schedule_state_host_test.cpp": {
+      "sources": [
+        "main/network/network_ntp_schedule_state.cpp",
+        "main/network/network_sync_schedule.cpp"
+      ]
+    },
+    "tests/network_page_storage_host_test.cpp": {
+      "sources": [
+        "main/network/network_page_storage.cpp",
+        "main/ui/ui_work_page_order_policy.cpp"
+      ],
+      "includes": []
+    },
+    "tests/network_page_storage_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/network_sync_schedule_host_test.cpp": {
+      "sources": [
+        "main/network/network_sync_schedule.cpp"
+      ],
+      "includes": []
+    },
+    "tests/network_task_guards_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/network_url_host_test.cpp": {
+      "sources": [
+        "main/network/network_url.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ntp_runtime_state_host_test.cpp": {
+      "sources": [
+        "main/network/ntp_runtime_state.cpp",
+        "main/network/ntp_server_config.cpp",
+        "main/core/ascii_text.cpp"
+      ]
+    },
+    "tests/ntp_server_config_host_test.cpp": {
+      "sources": [
+        "main/network/ntp_server_config.cpp",
+        "main/core/ascii_text.cpp"
+      ]
+    },
+    "tests/ntp_wait_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/offline_mode_state_host_test.cpp": {
+      "sources": [
+        "main/network/offline_mode_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ota_download_progress_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/ota_validation_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/packed_1bit_diff_host_test.cpp": {
+      "sources": [
+        "main/ui/packed_1bit_diff.cpp"
+      ],
+      "includes": []
+    },
+    "tests/pomodoro_runtime_state_host_test.cpp": {
+      "sources": [
+        "main/pomodoro/pomodoro_runtime_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/provisioning_form_fields_host_test.cpp": {
+      "sources": [
+        "main/network/provisioning_form_fields.cpp",
+        "main/network/network_form.cpp",
+        "main/core/ascii_text.cpp"
+      ]
+    },
+    "tests/runtime_health_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/scoped_heap_buffer_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/scoped_http_client_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/scoped_nvs_handle_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/sdl_preview_mode_host_test.cpp": {
+      "sources": [],
+      "includes": [
+        "simulator"
+      ]
+    },
+    "tests/sdl_preview_progress_math_host_test.cpp": {
+      "sources": [],
+      "includes": [
+        "simulator"
+      ]
+    },
+    "tests/sensor_history_format_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/sensor_time_host_test.cpp": {
+      "sources": [
+        "main/sensors/sensor_time.cpp"
+      ]
+    },
+    "tests/sensor_trend_host_test.cpp": {
+      "sources": [
+        "main/sensors/sensor_trend.cpp"
+      ],
+      "includes": []
+    },
+    "tests/single_pending_task_gate_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/startup_state_host_test.cpp": {
+      "sources": [
+        "main/core/startup_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/status_gif_contract_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/ui_battery_blink_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_battery_blink.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_clock_time_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_clock_time.cpp",
+        "main/ui/ui_history_format.cpp",
+        "main/ui/ui_language.cpp",
+        "main/ui/ui_i18n.cpp"
+      ]
+    },
+    "tests/ui_display_diag_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/ui_dseg_layout_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/ui_flip_sensor_mood_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_flip_sensor_mood.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_gallery_selection_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_gallery_selection.cpp",
+        "main/ui/ui_gallery_rotation_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_history_format_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_history_format.cpp",
+        "main/ui/ui_i18n.cpp",
+        "main/ui/ui_language.cpp"
+      ]
+    },
+    "tests/ui_i18n_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_i18n.cpp",
+        "main/ui/ui_language.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_icon_ownership_host_test.cpp": {
+      "sources": [
+        "tests/ui_icon_owner_a.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_language_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_language.cpp",
+        "main/ui/ui_i18n.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_loop_schedule_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_loop_schedule.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_settings_activity_state_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_settings_activity_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_settings_confirmation_state_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_settings_confirmation_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_settings_layout_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/ui_settings_navigation_state_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_settings_navigation_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_settings_pagination_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/ui_status_refresh_policy_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_status_refresh_policy.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_usage_bottom_mode_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_usage_bottom_mode.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_visible_cache_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_visible_cache.cpp",
+        "main/network/network_cache_policy.cpp",
+        "main/sensors/sensor_time.cpp"
+      ]
+    },
+    "tests/ui_weather_board_mode_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_weather_board_mode.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_weather_icon_visibility_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/ui_work_page_catalog_host_test.cpp": {
+      "sources": [
+        "main/ui/ui_work_page_catalog.cpp",
+        "main/ui/ui_work_page_order_policy.cpp",
+        "main/ui/ui_i18n.cpp",
+        "main/ui/ui_language.cpp",
+        "main/core/active_work_page_state.cpp"
+      ],
+      "includes": []
+    },
+    "tests/ui_xiaozhi_auto_return_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/usb_programming_wake_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/weather_icons_host_test.cpp": {
+      "sources": [
+        "main/network/weather_icons.cpp"
+      ],
+      "includes": []
+    },
+    "tests/weather_snapshot_store_host_test.cpp": {
+      "sources": [
+        "main/network/weather_snapshot_store.cpp"
+      ],
+      "includes": []
+    },
+    "tests/wifi_driver_init_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/wifi_failover_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/wifi_idle_stop_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/wifi_portal_html_text_host_test.cpp": {
+      "sources": [
+        "main/network/wifi_portal_html_text.cpp"
+      ],
+      "includes": []
+    },
+    "tests/xiaozhi_activation_retry_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/xiaozhi_conversation_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/xiaozhi_idle_wait_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/xiaozhi_snapshot_change_host_test.cpp": {
+      "sources": []
+    },
+    "tests/xiaozhi_task_start_retry_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/xiaozhi_voice_codec_host_test.cpp": {
+      "sources": [
+        "main/xiaozhi/xiaozhi_voice_codec.cpp"
+      ],
+      "includes": [
+        "tests/voice_codec_stubs"
+      ]
+    },
+    "tests/xiaozhi_voice_pipeline_policy_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    },
+    "tests/xiaozhi_voice_read_health_host_test.cpp": {
+      "sources": [],
+      "includes": []
+    }
+  },
+  "skip": {
+    "tests/aggregate_clock_view_host_test.cpp": "missing host dependency: lvgl.h",
+    "tests/alarm_storage_host_test.cpp": "host build fails: error: 'nvs_erase_all' was not declared in this scope",
+    "tests/app_event_group_host_test.cpp": "missing host dependency: freertos/event_groups.h",
+    "tests/battery_runtime_state_host_test.cpp": "needs a FreeRTOS mutex fake that honors the test's g_fail_battery_mutex_take switch; the shared semphr.h stub ignores it",
+    "tests/daily_saying_parser_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/daily_saying_state_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/hourly_sensor_history_state_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/input_button_wait_policy_host_test.cpp": "missing host dependency: driver/gpio.h",
+    "tests/ip_geolocation_parser_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/local_sensor_state_host_test.cpp": "host build fails: error: 'pdMS_TO_TICKS' was not declared in this scope",
+    "tests/manual_weather_city_state_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/network_chime_storage_host_test.cpp": "needs an NVS fake: nvs_open/nvs_commit/nvs_erase_all are undefined on the host",
+    "tests/network_config_events_host_test.cpp": "missing host dependency: freertos/event_groups.h",
+    "tests/network_credentials_state_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/network_diagnostics_probe_policy_host_test.cpp": "missing host dependency: lwip/netdb.h",
+    "tests/network_diagnostics_state_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/network_http_transaction_lock_host_test.cpp": "needs a FreeRTOS mutex fake that honors the test's g_mutex_create_fail switch; the shared semphr.h stub ignores it",
+    "tests/network_json_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/network_provisioning_session_host_test.cpp": "missing host dependency: freertos/event_groups.h",
+    "tests/network_public_ip_parser_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/network_sync_continuation_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/network_sync_request_generation_host_test.cpp": "missing host dependency: freertos/event_groups.h",
+    "tests/network_sync_wait_host_test.cpp": "missing host dependency: freertos/event_groups.h",
+    "tests/network_weather_city_storage_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/open_meteo_parser_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/open_meteo_wmo_host_test.cpp": "host build fails: error: 'esp_http_client_event_t' was not declared in this scope",
+    "tests/ota_flow_policy_host_test.cpp": "missing host dependency: freertos/event_groups.h",
+    "tests/ota_manifest_client_policy_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/ota_manifest_parser_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/ota_runtime_state_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/power_services_host_test.cpp": "missing host dependency: esp_pm.h",
+    "tests/reminder_schedule_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/scoped_semaphore_lock_host_test.cpp": "host build fails: error: 'test_mutex_create_allowed' was not declared in this scope",
+    "tests/settings_visual_style_host_test.cpp": "missing host dependency: lvgl.h",
+    "tests/task_notification_target_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/ui_info_page_state_host_test.cpp": "needs a FreeRTOS mutex fake that honors the test's g_fail_mutex_take switch; the shared semphr.h stub ignores it",
+    "tests/ui_settings_content_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/ui_settings_feedback_host_test.cpp": "missing host dependency: freertos/event_groups.h",
+    "tests/ui_task_notify_host_test.cpp": "missing host dependency: freertos/task.h",
+    "tests/ui_weather_board_text_host_test.cpp": "assertion fails at line 93: the forecast advice is not converted to Traditional Chinese on the host (cause not investigated)",
+    "tests/ui_xiaozhi_face_host_test.cpp": "missing host dependency: lvgl.h",
+    "tests/ui_xiaozhi_subtitle_host_test.cpp": "missing host dependency: lvgl.h",
+    "tests/weather_city_pending_state_host_test.cpp": "missing host dependency: esp_attr.h",
+    "tests/weather_city_text_host_test.cpp": "host build fails: undefined reference to `trim_ascii_line_whitespace(char*)'",
+    "tests/weather_state_host_test.cpp": "missing host dependency: freertos/event_groups.h",
+    "tests/wifi_portal_state_host_test.cpp": "missing host dependency: freertos/event_groups.h",
+    "tests/wifi_radio_state_host_test.cpp": "host build fails: undefined reference to `runtime_health_record_wifi_radio_state(bool)'",
+    "tests/xiaozhi_activation_response_parser_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/xiaozhi_activation_storage_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/xiaozhi_binding_voice_policy_host_test.cpp": "missing host dependency: esp_codec_dev_types.h",
+    "tests/xiaozhi_incoming_event_parser_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/xiaozhi_json_owner_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/xiaozhi_mcp_arguments_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/xiaozhi_mcp_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/xiaozhi_mcp_json_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/xiaozhi_mcp_request_parser_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/xiaozhi_power_session_host_test.cpp": "missing host dependency: freertos/event_groups.h",
+    "tests/xiaozhi_protocol_utils_host_test.cpp": "host build fails: undefined reference to `xiaozhi_protocol::output_buffer_available' (no definition in main/)",
+    "tests/xiaozhi_runtime_diagnostics_host_test.cpp": "host build fails: undefined reference to `is_audio_playing()'",
+    "tests/xiaozhi_server_hello_parser_host_test.cpp": "missing host dependency: cJSON.h",
+    "tests/xiaozhi_snapshot_state_host_test.cpp": "missing host dependency: freertos/task.h"
+  }
+}

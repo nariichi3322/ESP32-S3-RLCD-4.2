@@ -24,13 +24,13 @@ int main()
 
     WeatherData refreshed = weather;
     strcpy(refreshed.temp, "27");
-    weather_snapshot_store_commit(&store, refreshed, {}, {}, false, false, 200);
+    weather_snapshot_store_commit(&store, refreshed, WeatherForecastData{}, {}, false, false, 200);
     assert(store.forecast.ready && store.air.ready);
 
     strcpy(refreshed.city, "Kaohsiung");
     strcpy(refreshed.lat, "22.6273");
     strcpy(refreshed.lon, "120.3014");
-    weather_snapshot_store_commit(&store, refreshed, {}, {}, false, false, 300);
+    weather_snapshot_store_commit(&store, refreshed, WeatherForecastData{}, {}, false, false, 300);
     assert(!store.forecast.ready && !store.air.ready);
     return 0;
 }

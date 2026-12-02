@@ -1,0 +1,31 @@
+name: Firmware checks
+
+on:
+  push:
+    paths: ['RLCD_CLOCK/**', '.github/workflows/firmware-checks.yml']
+  pull_request:
+    paths: ['RLCD_CLOCK/**', '.github/workflows/firmware-checks.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 RLCD_CLOCK/tests/run_host_tests.py
+      # Both text checks read LVGL fonts from managed_components, which only an ESP-IDF build creates.
+      - name: Fetch LVGL fonts (same version as dependencies.lock)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://github.com/lvgl/lvgl/archive/refs/tags/v8.4.0.tar.gz -o "$RUNNER_TEMP/lvgl.tar.gz"
+          echo "3b454d602e1667b9bd2c434f5e8156753d92cf3e71fc40a0cb0d99fca9a605be  $RUNNER_TEMP/lvgl.tar.gz" | sha256sum --check
+          mkdir -p RLCD_CLOCK/managed_components/lvgl__lvgl
+          tar -xzf "$RUNNER_TEMP/lvgl.tar.gz" --strip-components=1 -C RLCD_CLOCK/managed_components/lvgl__lvgl
+      - run: python3 tools/check_ui_text_catalog.py
+        working-directory: RLCD_CLOCK
+      - run: python3 tools/check_ui_text_width.py
+        working-directory: RLCD_CLOCK
