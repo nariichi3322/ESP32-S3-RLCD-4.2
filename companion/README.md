@@ -117,7 +117,8 @@ try again.
 
 Claude transcripts are also scanned in the background, at least 60 seconds
 apart. Sends always use the last token totals, so a slow scan never delays an
-update. Once the app-server is ready, the companion connects as soon as either
+update. The first scan after startup reads every file changed in the last 8
+days; later scans read only what was appended. Once the app-server is ready, the companion connects as soon as either
 Codex or Claude has data; Claude status is not sent before the first scan ends.
 
 While the display cannot be found, the retry delay doubles from 1 second up to

@@ -16,6 +16,7 @@ from .protocol import encode_snapshot
 
 SESSION_MAX_AGE_SECONDS = 6 * 3600
 SCAN_DAYS = 8
+TAIL_BYTES = 256
 
 
 def _read_json(path: Path) -> dict:
@@ -49,11 +50,25 @@ def _parse_time(text: object) -> Optional[float]:
         return None
 
 
-def _scan_file(path: str) -> dict:
-    """{(message id, request id): (epoch, tokens)}; malformed lines are skipped."""
-    found = {}
+def _scan_file(path: str, found: dict, offset: int,
+               tail: bytes) -> tuple[dict, dict, int, bytes]:
+    """Add records after offset to {(message id, request id): (epoch, tokens)}.
+
+    Returns the records of complete lines, those of an unfinished last line, the
+    end of the last complete line and the bytes before it. If those bytes changed,
+    the file was rewritten and is read from the start. Malformed lines are skipped.
+    """
+    found, unfinished = dict(found), {}  # a copy: a failed read must not alter the cache
     with open(path, "rb") as handle:
+        handle.seek(offset - len(tail))
+        if handle.read(len(tail)) != tail:
+            found, offset, tail = {}, 0, b""
+            handle.seek(0)
         for line in handle:
+            complete = line.endswith(b"\n")
+            if complete:
+                offset += len(line)
+                tail = (tail + line[-TAIL_BYTES:])[-TAIL_BYTES:]
             if b'"assistant"' not in line:
                 continue
             try:
@@ -65,16 +80,17 @@ def _scan_file(path: str) -> dict:
                     "input_tokens", "output_tokens",
                     "cache_creation_input_tokens", "cache_read_input_tokens"))
                 if record.get("type") == "assistant" and stamp is not None and message["id"]:
-                    found[(message["id"], record.get("requestId"))] = (stamp, tokens)
+                    (found if complete else unfinished)[
+                        (message["id"], record.get("requestId"))] = (stamp, tokens)
             except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
                 pass
-    return found
+    return found, unfinished, offset, tail
 
 
 class TokenScanner:
     def __init__(self, projects_dir: Path) -> None:
         self.projects_dir = Path(projects_dir)
-        self.files: dict[str, tuple[int, int, dict]] = {}
+        self.files: dict[str, tuple[os.stat_result, dict, dict, int, bytes]] = {}
 
     def totals(self, now: float) -> tuple[int, int]:
         today = datetime.fromtimestamp(now).date()
@@ -91,12 +107,17 @@ class TokenScanner:
                     if stat.st_mtime < floor:
                         continue
                     cached = self.files.get(path)
-                    if cached and cached[:2] == (stat.st_size, stat.st_mtime_ns):
+                    old = cached[0] if cached and cached[0].st_ino == stat.st_ino else None
+                    if old and (old.st_size, old.st_mtime_ns) == (stat.st_size, stat.st_mtime_ns):
                         fresh[path] = cached
                     else:
-                        fresh[path] = (stat.st_size, stat.st_mtime_ns, _scan_file(path))
+                        # Transcripts only grow; any other change means a full read.
+                        grown = old and stat.st_size > old.st_size
+                        known = (cached[1], *cached[3:]) if grown else ({}, 0, b"")
+                        fresh[path] = (stat, *_scan_file(path, *known))
                 except OSError:
                     continue
+                seen.update(fresh[path][1])
                 seen.update(fresh[path][2])
         self.files = fresh
         day = week = 0

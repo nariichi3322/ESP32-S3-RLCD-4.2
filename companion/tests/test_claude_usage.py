@@ -7,6 +7,7 @@ import time
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
 
 from companion.codex_display.claude_usage import (
     ClaudeSnapshotCache, TokenScanner, build_claude_snapshot, running_sessions)
@@ -136,6 +137,88 @@ class ScannerTests(unittest.TestCase):
             with open(projects / "p" / "a.jsonl", "a") as handle:
                 handle.write("\n" + record(now, "m5", "r5", (1, 0, 0, 0)))
             self.assertEqual(scanner.totals(now), (21, 121))
+
+    def test_grown_file_is_read_from_the_last_complete_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path, now = Path(tmp) / "a.jsonl", time.time()
+            scanner = TokenScanner(Path(tmp))
+
+            def check(text, mode="a"):
+                with open(path, mode, newline="") as handle:
+                    handle.write(text)
+                result = scanner.totals(now)
+                self.assertEqual(result, TokenScanner(Path(tmp)).totals(now))
+                return result[0]
+
+            def line(message, tokens):
+                return record(now, message, "r", (tokens, 0, 0, 0)) + "\n"
+
+            self.assertEqual(check(line("m1", 1) + line("m2", 2)), 3)
+            offset = path.stat().st_size
+            self.assertEqual(check(line("m3", 4)), 7)
+            half = line("m4", 8)
+            self.assertEqual(check(half[:40]), 7)
+            self.assertEqual(scanner.files[str(path)][3], offset + len(line("m3", 4)))
+            self.assertEqual(check(half[40:]), 15)          # finished later, counted once
+            self.assertEqual(check(line("m4", 16)[:-1]), 23)  # same id again, no newline yet
+            self.assertEqual(check("\n" + line("m5", 32)), 55)
+            self.assertEqual(check(line("n1", 64), "w"), 64)  # truncated
+            self.assertEqual(check("".join(line(f"o{i}", 1) for i in range(9)), "w"), 9)  # rewritten, larger
+            # A valid unfinished line counts now, but not once it turns out malformed.
+            self.assertEqual(check(line("o1", 50)[:-1]), 58)
+            self.assertEqual(check("x\n" + line("p1", 2)), 11)
+            self.assertEqual(check(line("q1", 1)[:-1], "w"), 1)  # no complete line at all
+            self.assertEqual(check(line("q2", 2) + line("q3", 4), "w"), 6)
+            # A one-byte last line must not pass for proof that the start is unchanged.
+            self.assertEqual(check(line("r1", 1) + "\n", "w"), 1)
+            self.assertEqual(check(line("s1", 2) + "\n" + line("s2", 4), "w"), 6)
+
+    def test_replaced_file_is_read_in_full(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path, now = Path(tmp) / "a.jsonl", time.time()
+            old, kept, new, added = ((record(now, m, "r", (n, 0, 0, 0)) + "\n").encode()
+                                     for m, n in (("m1", 1), ("m2", 2), ("m1", 9), ("m3", 4)))
+            path.write_bytes(old + kept)
+            scanner = TokenScanner(Path(tmp))
+            self.assertEqual(scanner.totals(now)[0], 3)
+            (Path(tmp) / "b").write_bytes(new + kept + added)
+            os.replace(Path(tmp) / "b", path)
+            self.assertEqual(scanner.totals(now)[0], 15)
+
+    def test_failed_read_leaves_the_cached_records_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path, now = Path(tmp) / "a.jsonl", time.time()
+            lines = [record(now, f"m{n}", "r", (n, 0, 0, 0)) + "\n" for n in (1, 2, 4)]
+            path.write_text(lines[0], newline="")
+            scanner = TokenScanner(Path(tmp))
+            scanner.totals(now)
+            path.write_text("".join(lines) + '{"assistant":1}\n', newline="")
+            loads = json.loads
+
+            def fail_on_last(line):
+                if line.startswith(b'{"assistant"'):
+                    raise RecursionError
+                return loads(line)
+
+            with patch("companion.codex_display.claude_usage.json.loads", fail_on_last), \
+                    self.assertRaises(RecursionError):
+                scanner.totals(now)
+            path.write_text("".join(lines[:2]), newline="")
+            self.assertEqual(scanner.totals(now)[0], 3)
+
+    def test_unchanged_part_is_not_read_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path, now = Path(tmp) / "a.jsonl", time.time()
+            first = record(now, "m1", "r", (1, 0, 0, 0)) + "\n"
+            filler = "x" * 300 + "\n"  # keeps the first line out of the compared bytes
+            path.write_bytes((first + record(now, "m2", "r", (2, 0, 0, 0)) + "\n" + filler).encode())
+            scanner = TokenScanner(Path(tmp))
+            self.assertEqual(scanner.totals(now)[0], 3)
+            with open(path, "r+b") as handle:
+                handle.write(b"x" * (len(first) - 1))  # would vanish on a full read
+                handle.seek(0, os.SEEK_END)
+                handle.write((record(now, "m3", "r", (4, 0, 0, 0)) + "\n").encode())
+            self.assertEqual(scanner.totals(now)[0], 7)
 
     def test_cache_sequence_and_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
