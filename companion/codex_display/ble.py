@@ -13,7 +13,6 @@ PAIRING_WAIT_SECONDS = 75.0
 PAIRING_RETRY_SECONDS = 1.0
 FAST_GATT_RETRY_SECONDS = 1.0
 FAST_GATT_RETRY_ATTEMPTS = 3
-POST_LINK_REFRESH_TIMEOUT_SECONDS = 10.0
 
 
 def _characteristic_missing(error: Exception) -> bool:
@@ -52,13 +51,10 @@ def _enable_winrt_service_changed_retry(client: Any) -> bool:
 class BleCompanion:
     """Windows-only, one-way status client; no command characteristic exists."""
 
-    def __init__(self, snapshot_provider: Optional[Callable[[], Awaitable[bytes]]],
-                 request_refresh: Optional[Callable[[], Awaitable[None]]] = None,
+    def __init__(self, snapshot_provider: Optional[Callable[[], Awaitable[Optional[bytes]]]],
                  device_name: str = DEVICE_NAME, heartbeat_seconds: float = 15.0,
                  status_changed: Optional[asyncio.Event] = None,
-                 initial_snapshot_provider: Optional[
-                     Callable[[], Awaitable[bytes]]] = None,
-                 claude_provider: Optional[Callable[[], Awaitable[bytes]]] = None,
+                 claude_provider: Optional[Callable[[], Awaitable[Optional[bytes]]]] = None,
                  claude_detail_provider: Optional[Callable[[], Awaitable[bytes]]] = None,
                  gemini_provider: Optional[Callable[[int], Awaitable[bytes]]] = None) -> None:
         # snapshot_provider None = Claude-only mode (Codex unavailable).
@@ -70,9 +66,6 @@ class BleCompanion:
         self.claude_detail_provider = claude_detail_provider
         self._claude_detail_error_logged: Optional[str] = None
         self.snapshot_provider = snapshot_provider
-        self.initial_snapshot_provider = (initial_snapshot_provider or
-                                          snapshot_provider)
-        self.request_refresh = request_refresh
         self.device_name = device_name
         self.heartbeat_seconds = heartbeat_seconds
         self.status_changed = status_changed
@@ -110,15 +103,6 @@ class BleCompanion:
             await self._send_after_authentication(client)
             self.connected_event.set()
             logger.info("Codex Display LINKED")
-            if self.request_refresh is not None:
-                try:
-                    await asyncio.wait_for(self.request_refresh(),
-                                           POST_LINK_REFRESH_TIMEOUT_SECONDS)
-                    await self._send_all(client)
-                except asyncio.TimeoutError:
-                    logger.warning("Post-link Codex refresh timed out; keeping BLE connected")
-                except Exception:
-                    logger.exception("Post-link Codex refresh failed; keeping cached BLE data")
             while client.is_connected and not disconnected.is_set():
                 if self.status_changed is None:
                     try:
@@ -138,7 +122,9 @@ class BleCompanion:
                     if lost in done:
                         break
                     self.status_changed.clear()
-                await self._send_all(client)
+                # Pairing may still be open: the first round writes nothing when
+                # Codex is not ready and the firmware has no Claude characteristic.
+                await self._send_after_authentication(client)
         finally:
             self.connected_event.clear()
             self.gemini_available = False
@@ -148,11 +134,12 @@ class BleCompanion:
                 except Exception as error:
                     logger.warning("BLE disconnect failed: %s", error)
 
-    async def _send(self, client: Any,
-                    provider: Optional[Callable[[], Awaitable[bytes]]] = None) -> None:
-        snapshot_provider = provider or self.snapshot_provider
+    async def _send(self, client: Any) -> None:
+        payload = await self.snapshot_provider()
+        if payload is None:  # Codex has not answered yet; the other pages must not wait
+            return
         await asyncio.wait_for(client.write_gatt_char(
-            STATUS_UUID, await snapshot_provider(), response=True), 10)
+            STATUS_UUID, payload, response=True), 10)
 
     async def _send_claude(self, client: Any) -> None:
         if self.claude_provider is None:
@@ -169,6 +156,8 @@ class BleCompanion:
         except Exception:
             # Bad local Claude data must never tear down the shared Codex link.
             logger.exception("Claude snapshot failed; skipping Claude status")
+            return
+        if payload is None:  # the first transcript scan is still running
             return
         await asyncio.wait_for(client.write_gatt_char(
             CLAUDE_STATUS_UUID, payload, response=True), 10)
@@ -217,9 +206,9 @@ class BleCompanion:
                     logger.warning("Gemini send failed (%s)", type(error).__name__)
                     self._gemini_error_logged = type(error).__name__
 
-    async def _send_all(self, client: Any, initial: bool = False) -> None:
+    async def _send_all(self, client: Any) -> None:
         if self.snapshot_provider is not None:
-            await self._send(client, self.initial_snapshot_provider if initial else None)
+            await self._send(client)
         await self._send_claude(client)
         await self._send_claude_detail(client)
         await self._send_gemini(client)
@@ -230,7 +219,7 @@ class BleCompanion:
         waiting_logged = False
         while True:
             try:
-                await self._send_all(client, initial=True)
+                await self._send_all(client)
                 return
             except Exception as error:
                 message = str(error).lower()

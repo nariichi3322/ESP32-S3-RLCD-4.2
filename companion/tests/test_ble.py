@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from companion.codex_display.ble import (
@@ -70,19 +71,6 @@ class BleTests(unittest.IsolatedAsyncioTestCase):
         await BleCompanion(payload)._send(client)
         self.assertEqual(client.calls, [(STATUS_UUID, b"status", True)])
 
-    async def test_initial_send_prioritizes_cached_snapshot(self):
-        async def fresh_payload():
-            return b"fresh"
-
-        async def cached_payload():
-            return b"cached"
-
-        client = FakeClient()
-        companion = BleCompanion(
-            fresh_payload, initial_snapshot_provider=cached_payload)
-        await companion._send_after_authentication(client)
-        self.assertEqual(client.calls, [(STATUS_UUID, b"cached", True)])
-
     async def test_initial_send_waits_for_passkey_authentication(self):
         async def payload():
             return b"status"
@@ -98,6 +86,38 @@ class BleTests(unittest.IsolatedAsyncioTestCase):
             await companion._send_after_authentication(client)
         self.assertEqual(client.write_gatt_char.await_count, 2)
         sleep.assert_awaited_once()
+
+    async def test_late_codex_payload_waits_for_passkey_on_firmware_without_claude(self):
+        changed = asyncio.Event()
+        payloads = [None, b"codex", b"codex"]
+
+        async def payload():
+            changed.set()
+            return payloads.pop(0)
+
+        class Client(FakeClient):
+            services = Services(False)
+
+            def __init__(self, *_, **__):
+                super().__init__()
+                clients.append(self)
+
+            async def connect(self):
+                pass
+
+            async def write_gatt_char(self, uuid, value, response):
+                await super().write_gatt_char(uuid, value, response)
+                if len(self.calls) == 1:
+                    raise RuntimeError("Protocol Error 0x05: Insufficient Authentication")
+                self.is_connected = False  # end of the test
+
+        clients = []
+        with patch.dict("sys.modules", bleak=SimpleNamespace(BleakClient=Client)), \
+                patch("companion.codex_display.ble.PAIRING_RETRY_SECONDS", 0):
+            await asyncio.wait_for(BleCompanion(
+                payload, status_changed=changed, claude_provider=claude_payload,
+            ).run_connection(object()), 5)
+        self.assertEqual(clients[0].calls, [(STATUS_UUID, b"codex", True)] * 2)
 
     async def test_initial_send_does_not_hide_non_authentication_errors(self):
         async def payload():
@@ -132,6 +152,15 @@ class BleTests(unittest.IsolatedAsyncioTestCase):
         await companion._send_all(client)
         self.assertEqual(client.calls, [(STATUS_UUID, b"codex", True),
                                         (CLAUDE_STATUS_UUID, b"claude", True)])
+
+    async def test_claude_is_skipped_until_its_first_scan_finishes(self):
+        async def payload():
+            return b"codex"
+
+        client = FakeClient()
+        client.services = Services(True)
+        await BleCompanion(payload, claude_provider=AsyncMock(return_value=None))._send_all(client)
+        self.assertEqual(client.calls, [(STATUS_UUID, b"codex", True)])
 
     async def test_missing_claude_characteristic_is_skipped_and_logged_once(self):
         async def payload():

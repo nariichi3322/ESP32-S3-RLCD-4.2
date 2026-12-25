@@ -45,6 +45,18 @@ def statusline(raw: bytes, chain: str | None) -> None:
             pass
 
 
+def lock_descriptor(fd: int) -> None:
+    # LK_LOCK sleeps a full second between tries, half of the 2 s hook timeout.
+    os.lseek(fd, 0, os.SEEK_SET)
+    for _ in range(500):
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            return
+        except OSError:
+            time.sleep(0.02)
+    raise OSError("lock is busy")
+
+
 def hook(raw: bytes) -> None:
     value = json.loads(raw)
     name, session = value.get("hook_event_name"), value.get("session_id")
@@ -55,8 +67,7 @@ def hook(raw: bytes) -> None:
     try:
         if os.fstat(fd).st_size == 0:
             os.write(fd, b"\0")
-        os.lseek(fd, 0, os.SEEK_SET)
-        msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+        lock_descriptor(fd)
         try:
             current = json.loads(SESSIONS.read_text(encoding="utf-8")).get("sessions")
         except (OSError, ValueError, AttributeError):

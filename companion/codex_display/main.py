@@ -46,12 +46,14 @@ class SnapshotCache:
     def __init__(self, client: AppServerClient, refresh_seconds: float) -> None:
         self.client, self.refresh_seconds = client, refresh_seconds
         self.snapshot: Optional[Snapshot] = None
-        self.updated_at = 0.0
         self.sequence = 0
+        self.sent_tokens: Optional[int] = None
         self.lock = asyncio.Lock()
         self.active_paths: set[str] = set()
+        self.queries = self.applied_query = 0
         self.activity: Optional[HookActivityTracker] = None
         self.status_changed = asyncio.Event()
+        self.ready = asyncio.Event()
         self.quota_signature: Optional[tuple[int, int]] = None
 
     def attach_activity(self, activity: HookActivityTracker) -> None:
@@ -67,23 +69,34 @@ class SnapshotCache:
         extra = self.activity.extra_count(self.active_paths) if self.activity else 0
         return replace(snapshot, active_threads=snapshot.active_threads + extra)
 
-    async def encoded(self) -> bytes:
-        if self.snapshot is None or asyncio.get_running_loop().time() - self.updated_at >= self.refresh_seconds:
-            try:
-                await self.refresh()
-            except Exception:
-                if self.snapshot is None:
-                    raise
-                logging.exception("Snapshot refresh failed; sending cached data")
-        return encode_snapshot(self.current(), self.sequence)
+    async def encoded(self) -> Optional[bytes]:
+        # Never query or take the lock here: refresh() holds it for a whole
+        # app-server round trip, and Claude data shares this send path.
+        if self.snapshot is None:
+            return None
+        snapshot = self.current()
+        # The local token file changes on its own, and the display ignores new
+        # values under a sequence it has already seen.
+        if self.sent_tokens not in (None, snapshot.tokens_today):
+            self.sequence += 1
+        self.sent_tokens = snapshot.tokens_today
+        return encode_snapshot(snapshot, self.sequence)
 
-    async def encoded_cached(self) -> bytes:
-        async with self.lock:
-            return encode_snapshot(self.current(), self.sequence)
+    def _next_query(self) -> int:
+        self.queries += 1
+        return self.queries
+
+    def _apply_threads(self, query: int, count: int, paths: set[str]) -> None:
+        # Queries overlap: a slow older one must not undo a newer result.
+        if self.snapshot is not None and query > self.applied_query:
+            self.snapshot = replace(self.snapshot, active_threads=count)
+            self.active_paths, self.applied_query = paths, query
 
     async def refresh(self) -> None:
         async with self.lock:
+            query = self._next_query()
             self.snapshot, self.active_paths = await collect_snapshot_state(self.client)
+            self.applied_query = query  # the lock kept newer results waiting
             signature = (self.snapshot.limit_window_minutes,
                          self.snapshot.secondary_limit_window_minutes
                          if self.snapshot.secondary_available else 0)
@@ -93,7 +106,6 @@ class SnapshotCache:
                              f"{signature[1]}m" if signature[1]
                              else "unavailable")
                 self.quota_signature = signature
-            self.updated_at = asyncio.get_running_loop().time()
             self.sequence += 1
 
     async def refresh_until_ready(self, retry_seconds: float = 30) -> None:
@@ -108,28 +120,42 @@ class SnapshotCache:
                                 error, retry_seconds)
                 await asyncio.sleep(retry_seconds)
 
+    async def refresh_forever(self, connected: asyncio.Event) -> None:
+        await self.refresh_until_ready()
+        self.ready.set()
+        self.status_changed.set()
+        while True:
+            await asyncio.sleep(self.refresh_seconds)
+            await connected.wait()
+            try:
+                await self.refresh()
+                self.status_changed.set()
+            except Exception:
+                logging.exception("Snapshot refresh failed; sending cached data")
+
     async def activity_changed(self) -> None:
+        query = self._next_query()
         try:
             count, paths = await collect_active_thread_state(self.client)
         except Exception:
             count, paths = None, set()
         async with self.lock:
-            if self.snapshot is not None and count is not None:
-                self.snapshot = replace(self.snapshot, active_threads=count)
-                self.active_paths = paths
+            if count is not None:
+                self._apply_threads(query, count, paths)
             self.sequence += 1
             self.status_changed.set()
 
     async def reconcile(self) -> None:
+        if self.snapshot is None:
+            return
+        query = self._next_query()
         count, paths = await collect_active_thread_state(self.client)
         async with self.lock:
-            if self.snapshot is not None:
-                before = self.current().active_threads
-                self.snapshot = replace(self.snapshot, active_threads=count)
-                self.active_paths = paths
-                if self.current().active_threads != before:
-                    self.sequence += 1
-                    self.status_changed.set()
+            before = self.current().active_threads
+            self._apply_threads(query, count, paths)
+            if self.current().active_threads != before:
+                self.sequence += 1
+                self.status_changed.set()
 
 
 async def reconcile_loop(cache: SnapshotCache, seconds: float,
@@ -149,21 +175,32 @@ async def encoded_claude_detail() -> bytes:
 
 async def run_codex(args: argparse.Namespace, client: AppServerClient,
                     claude: ClaudeSnapshotCache, gemini: Optional[GeminiSnapshotCache] = None) -> None:
-    cache = SnapshotCache(client, args.refresh_seconds)
-    # Preload the first snapshot before scanning. Once BLE connects, the
-    # initial authenticated write must not wait on an app-server round trip.
-    await cache.refresh_until_ready()
+    cache = SnapshotCache(client, max(1, args.refresh_seconds))
     activity = HookActivityTracker(cache.activity_changed)
     cache.attach_activity(activity)
-    ble = BleCompanion(cache.encoded, cache.refresh, args.device,
+    ble = BleCompanion(cache.encoded, args.device,
                        args.heartbeat_seconds, cache.status_changed,
-                       cache.encoded_cached, claude.encoded, encoded_claude_detail,
+                       claude.encoded, encoded_claude_detail,
                        gemini.encoded if gemini else None)
+
+    async def link() -> None:
+        # Connect once either source has data: the firmware drops a secured
+        # link that gets no status within 20 s.
+        sources = [asyncio.create_task(cache.ready.wait()),
+                   asyncio.create_task(claude.ready())]
+        try:
+            await asyncio.wait(sources, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for source in sources:
+                source.cancel()
+        await ble.run_forever()
+
     tasks = [asyncio.create_task(activity.run_forever()),
              asyncio.create_task(reconcile_loop(cache, args.run_reconcile_seconds,
                                                 ble.connected_event)),
-             asyncio.create_task(ble.run_forever()),
-             asyncio.create_task(client.wait_for_exit())]
+             asyncio.create_task(link()),
+             asyncio.create_task(client.wait_for_exit()),
+             asyncio.create_task(cache.refresh_forever(ble.connected_event))]
     if gemini:
         tasks.append(asyncio.create_task(gemini.run(ble)))
     try:
@@ -182,7 +219,7 @@ async def run(args: argparse.Namespace) -> None:
         return
     if platform.system() != "Windows":
         raise RuntimeError("This companion supports Windows only")
-    claude = ClaudeSnapshotCache(args.refresh_seconds)
+    claude = ClaudeSnapshotCache(max(1, args.refresh_seconds))
     binary = None if args.no_gemini else find_agy_binary()
     if not args.no_gemini and not binary:
         logging.info("Antigravity CLI not found; Gemini polling disabled")
@@ -197,7 +234,10 @@ async def run(args: argparse.Namespace) -> None:
     try:
         if args.once:
             if client is not None:
-                print((await SnapshotCache(client, args.refresh_seconds).encoded()).decode())
+                cache = SnapshotCache(client, args.refresh_seconds)
+                await cache.refresh()
+                print((await cache.encoded()).decode())
+            await asyncio.to_thread(claude.scan_now)
             print((await claude.encoded()).decode())
             if gemini:
                 await gemini.poll()
@@ -207,8 +247,8 @@ async def run(args: argparse.Namespace) -> None:
         if client is not None:
             await run_codex(args, client, claude, gemini)
         else:
-            await claude.encoded()  # warm the first transcript scan before BLE connects
-            ble = BleCompanion(None, None, args.device, args.heartbeat_seconds,
+            await claude.ready()  # nothing to send before the first transcript scan
+            ble = BleCompanion(None, args.device, args.heartbeat_seconds,
                                claude_provider=claude.encoded,
                                claude_detail_provider=encoded_claude_detail,
                                gemini_provider=gemini.encoded if gemini else None)

@@ -3,7 +3,7 @@ import asyncio
 import json
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_DOWN
 from typing import Any, Iterable, Optional
@@ -187,11 +187,12 @@ async def gather_metrics(client: Any) -> list[dict[str, Any]]:
 
 async def collect_snapshot_state(client: Any) -> tuple[Snapshot, set[str]]:
     limits, usage, result = await gather_metrics(client)
-    threads = result.get("data") or []
-    return build_snapshot(limits, usage, threads), active_thread_state(threads)[1]
+    # Rollout reads go to a thread: slow files must not stall the BLE loop.
+    count, paths = await asyncio.to_thread(active_thread_state, result.get("data") or [])
+    return replace(build_snapshot(limits, usage, []), active_threads=count), paths
 
 
 async def collect_active_thread_state(client: Any) -> tuple[int, set[str]]:
     result = await client.request("thread/list", {"limit": 100,
         "sortKey": "recency_at", "sortDirection": "desc", "useStateDbOnly": True})
-    return active_thread_state(result.get("data") or [])
+    return await asyncio.to_thread(active_thread_state, result.get("data") or [])

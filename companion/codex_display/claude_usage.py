@@ -1,6 +1,7 @@
 """Build a v3 Snapshot for Claude Code from statusline, transcript and hook state."""
 import asyncio
 import json
+import logging
 import os
 import time
 from dataclasses import asdict, replace
@@ -44,7 +45,7 @@ def _utc_offset_minutes(now: int) -> int:
 def _parse_time(text: object) -> Optional[float]:
     try:
         return datetime.fromisoformat(str(text).replace("Z", "+00:00")).timestamp()
-    except ValueError:
+    except (ValueError, OSError, OverflowError):
         return None
 
 
@@ -65,7 +66,7 @@ def _scan_file(path: str) -> dict:
                     "cache_creation_input_tokens", "cache_read_input_tokens"))
                 if record.get("type") == "assistant" and stamp is not None and message["id"]:
                     found[(message["id"], record.get("requestId"))] = (stamp, tokens)
-            except (ValueError, KeyError, TypeError, AttributeError):
+            except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
                 pass
     return found
 
@@ -100,6 +101,8 @@ class TokenScanner:
         self.files = fresh
         day = week = 0
         for stamp, tokens in seen.values():
+            if not floor <= stamp < now + 86400:  # also keeps fromtimestamp() in range
+                continue
             date = datetime.fromtimestamp(stamp).date()
             if date == today:
                 day += tokens
@@ -160,14 +163,38 @@ class ClaudeSnapshotCache:
         self.rate_path, self.sessions_path, self.detail_path = rate_path, sessions_path, detail_path
         self.tokens = (0, 0)
         self.scanned_at: Optional[float] = None
+        self.sequenced_scan: Optional[float] = None
+        self.scan: Optional[asyncio.Task] = None
         self.sequence = 0
         self.signature: Optional[dict] = None
 
+    def scan_now(self) -> None:
+        self.tokens = self.scanner.totals(time.time())
+        self.scanned_at = time.monotonic()
+
+    async def _rescan(self) -> None:
+        try:
+            await asyncio.to_thread(self.scan_now)
+        except Exception:
+            logging.exception("Claude transcript scan failed; keeping the last totals")
+
+    def _start_scan(self) -> asyncio.Task:
+        if self.scan is None or self.scan.done():
+            self.scan = asyncio.create_task(self._rescan())
+        return self.scan
+
+    async def ready(self, retry_seconds: float = 30) -> None:
+        """Wait for the first totals; cancelling the wait leaves the scan running."""
+        while True:
+            await asyncio.shield(self._start_scan())
+            if self.scanned_at is not None:
+                return
+            await asyncio.sleep(retry_seconds)
+
     def snapshot(self) -> Snapshot:
         now = time.time()
-        refreshed = self.scanned_at is None or now - self.scanned_at >= self.refresh_seconds
-        if refreshed:
-            self.tokens, self.scanned_at = self.scanner.totals(now), now
+        scanned_at = self.scanned_at
+        refreshed, self.sequenced_scan = scanned_at != self.sequenced_scan, scanned_at
         snapshot = build_claude_snapshot(self.tokens, self.rate_path, self.sessions_path,
                                          now, self.detail_path)
         # The countdown and clock tick every call; only real content changes bump the sequence.
@@ -178,6 +205,13 @@ class ClaudeSnapshotCache:
             self.signature = signature
         return snapshot
 
-    async def encoded(self) -> bytes:
+    async def encoded(self) -> Optional[bytes]:
+        # A scan can take a minute on a loaded PC and the display goes stale at
+        # 60 s, so senders get the last totals, or None before the first ones.
+        if (self.scanned_at is None or
+                time.monotonic() - self.scanned_at >= self.refresh_seconds):
+            self._start_scan()
+        if self.scanned_at is None:
+            return None
         snapshot = await asyncio.to_thread(self.snapshot)
         return encode_snapshot(snapshot, self.sequence)

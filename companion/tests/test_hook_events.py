@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 from companion.codex_display.hook_events import HookActivityTracker
 
@@ -29,3 +30,26 @@ class HookEventTests(unittest.IsolatedAsyncioTestCase):
             await tracker.reconcile(now=2)
             self.assertEqual(tracker.extra_count(set()), 0)
             self.assertEqual(changed, 2)
+
+    async def test_half_written_line_waits_without_blocking_the_loop(self):
+        seen = []
+        with tempfile.TemporaryDirectory() as root:
+            events = Path(root) / "events"
+            tracker = HookActivityTracker(AsyncMock(), events, poll_seconds=0.01)
+
+            async def process(event):
+                seen.append(event)
+
+            tracker.process_event = process
+            task = asyncio.create_task(tracker.run_forever())
+            await asyncio.sleep(0.05)
+            with events.open("a", encoding="utf-8") as handle:
+                handle.write('{"n":')
+                handle.flush()
+                await asyncio.sleep(0.1)  # a spinning tracker never returns from here
+                self.assertEqual(seen, [])
+                handle.write("1}\n")
+            await asyncio.sleep(0.1)
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        self.assertEqual(seen, [{"n": 1}])

@@ -1,6 +1,8 @@
+import asyncio
 import json
 import os
 import tempfile
+import threading
 import time
 import unittest
 from datetime import datetime
@@ -146,6 +148,95 @@ class ScannerTests(unittest.TestCase):
             (root / "s.json").write_text(json.dumps({"sessions": {"a": time.time()}}))
             self.assertEqual(cache.snapshot().active_threads, 1)
             self.assertEqual(cache.sequence, first + 1)
+
+
+class BackgroundScanTests(unittest.IsolatedAsyncioTestCase):
+    async def test_slow_scan_never_delays_a_send(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = ClaudeSnapshotCache(0, root, root / "r.json", root / "s.json", root / "d.json")
+            gate, results = threading.Event(), [(1, 2), (3, 4)]
+
+            def totals(now):
+                gate.wait(10)
+                return results.pop(0)
+
+            async def tokens():
+                payload = await asyncio.wait_for(cache.encoded(), 2)
+                return payload and json.loads(payload)["d"]
+
+            cache.scanner.totals = totals
+            try:
+                self.assertIsNone(await tokens())  # no false zero before the first totals
+                waiting = asyncio.create_task(cache.ready())
+                await asyncio.sleep(0)
+                waiting.cancel()  # giving up the wait must not cancel the scan
+                gate.set()
+                await asyncio.wait_for(cache.ready(), 5)
+                gate.clear()
+                self.assertEqual(await tokens(), 1)  # the next scan is stuck, old totals go out
+                self.assertEqual(await tokens(), 1)
+                scan = cache.scan
+                cache.refresh_seconds = 60
+                gate.set()
+                await asyncio.wait_for(scan, 5)
+                self.assertEqual(await tokens(), 3)
+                self.assertEqual(results, [])  # never two scans at once
+            finally:
+                gate.set()
+
+    async def test_failed_scan_keeps_the_last_totals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = ClaudeSnapshotCache(0, root, root / "r.json", root / "s.json", root / "d.json")
+            cache.scanner.totals = lambda now: (5, 6)
+            await cache.ready()
+
+            def broken(now):
+                raise RuntimeError("scan")
+
+            cache.scanner.totals = broken
+            with self.assertLogs(level="ERROR"):
+                await cache.encoded()
+                await cache.scan
+            self.assertEqual(json.loads(await cache.encoded())["d"], 5)
+            await cache.scan
+
+    async def test_ready_retries_a_failed_first_scan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = ClaudeSnapshotCache(60, root, root / "r.json", root / "s.json", root / "d.json")
+            results = [RuntimeError("scan"), (5, 6)]
+
+            def totals(now):
+                result = results.pop(0)
+                if isinstance(result, Exception):
+                    raise result
+                return result
+
+            cache.scanner.totals = totals
+            with self.assertLogs(level="ERROR"):
+                await asyncio.wait_for(cache.ready(0), 5)
+            self.assertEqual(json.loads(await cache.encoded())["d"], 5)
+
+    def test_unusable_records_do_not_fail_the_scan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            now = time.time()
+            lines = [record(now, "ok", "r")]
+            for stamp in ("1960-01-01T00:00:00Z", "9999-01-01T00:00:00Z", "1960-01-01T00:00:00"):
+                bad = json.loads(record(now, stamp, "r"))
+                bad["timestamp"] = stamp
+                lines.append(json.dumps(bad))
+            bad = json.loads(record(now, "inf", "r"))
+            bad["message"]["usage"]["input_tokens"] = float("inf")
+            lines.append(json.dumps(bad))
+            (Path(tmp) / "a.jsonl").write_text("\n".join(lines) + "\n")
+            expected = TokenScanner(Path(tmp))
+            day, week = expected.totals(now)
+            self.assertGreater(day, 0)
+            self.assertEqual(day, week)
+            (Path(tmp) / "a.jsonl").write_text(lines[0] + "\n")
+            self.assertEqual(TokenScanner(Path(tmp)).totals(now), (day, week))
 
 
 if __name__ == "__main__":

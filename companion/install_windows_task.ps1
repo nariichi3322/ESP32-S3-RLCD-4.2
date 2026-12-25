@@ -36,7 +36,8 @@ $action = New-ScheduledTaskAction -Execute $pythonwExe `
 $userId = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $userId
 $principal = New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries `
+# Priority 5 is normal; the default 7 is below normal and starves on a busy CPU.
+$settings = New-ScheduledTaskSettingsSet -Priority 5 -AllowStartIfOnBatteries `
     -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 10 `
     -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
 Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue

@@ -2,12 +2,13 @@
 
 > **語言：** [English](README.md) · 繁體中文（目前）
 
-這是只支援 Windows 的伴侶程式（companion），透過一條加密 BLE 連線，把 AI 用量送到顯示器的 **Codex** 與 **Claude** 頁面：
+這是只支援 Windows 的伴侶程式（companion），透過一條加密 BLE 連線，把 AI 用量送到顯示器的 **Codex**、**Claude** 與 **Gemini** 頁面：
 
 - **Codex**：啟動本機的 `codex app-server`，讀取帳號的實際額度與 UTC 每日用量，並追蹤執行中的工作。
 - **Claude Code**：5 小時／7 天額度、今日與 7 天 token 總量、執行中的工作階段數。
+- **Gemini**（選用）：Antigravity CLI 回報的額度，見 [Gemini / Antigravity](#gemini--antigravity)。
 
-兩者可以只用其中一個：沒裝 Codex 時，companion 只送 Claude 資料；沒設定 Claude Code 時，Claude 頁顯示 `--`。companion 沒有對裝置下指令的通道，也不會把 Codex 或 Claude 的登入憑證送到 ESP32。
+不必全部都用：沒裝 Codex 時，companion 照樣送出其他資料；沒設定 Claude Code 時，Claude 頁顯示 `--`。companion 沒有對裝置下指令的通道，也不會把任何登入憑證送到 ESP32。
 
 ## 需求
 
@@ -34,9 +35,9 @@
    powershell -ExecutionPolicy Bypass -File companion\run.ps1 --once
    ```
 
-   第一次執行會建立 `companion\.venv` 並安裝 `bleak`。成功時會印出 v3 JSON：有 Codex 時印一行 Codex、一行 Claude；沒有 Codex 時只印 Claude。
+   第一次執行會建立 `companion\.venv` 並安裝 `bleak`。成功時會印出 v3 JSON，每種資料各佔一行：Codex（可用時）一行、Claude 一行；有安裝 Antigravity CLI 時再加兩行 Gemini（Gemini 模型與第三方模型），不需要可加上 `--no-gemini`。
 
-3. **配對一次。** 先把顯示器切到 **Codex 或 Claude 頁**，藍牙只在這兩頁開啟。接著執行：
+3. **配對一次。** 先把顯示器切到 **Codex、Claude 或 Gemini 頁**，藍牙只在這三頁開啟。接著執行：
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File companion\run.ps1
@@ -75,7 +76,17 @@ companion\.venv\Scripts\python.exe companion\install_hook.py --uninstall
 
 ## 配對與 BLE 行為
 
-`--once` 不連藍牙，只印出實際要送的 v3 JSON；韌體也接受舊版 v1/v2 格式。連線後會立即送出一次資料，之後每 15 秒送一次心跳，狀態有變化時也會立即送出。Codex app-server 的完整用量每 60 秒更新一次。掃描或重連失敗時，會以有上限的指數退避重試。Claude 資料走同一個服務、同一組配對裡的第二個特徵值（`CLAUDE_STATUS_UUID`，同樣是 v3 JSON）。
+`--once` 不連藍牙，只印出實際要送的 v3 JSON；韌體也接受舊版 v1/v2 格式。連線後會立即送出一次資料，之後每 15 秒送一次心跳，狀態有變化時也會立即送出。連線期間，Codex app-server 的完整用量每 60 秒更新一次。
+
+Codex 查詢在背景進行，不會擋住其他資料：第一次查詢失敗時每 30 秒重試，這段期間 Claude 與 Gemini 照常傳送，Codex 查到資料後立即補送；之後查詢失敗則沿用上一次成功的資料。
+
+companion 啟動時會先等 Codex app-server 就緒，才開始藍牙連線；app-server 沒有回應時，最久約等 2.5 分鐘。仍無法啟動的話，這次執行就不送 Codex 資料，要重新啟動 companion 才會再試。
+
+Claude 對話紀錄也在背景掃描，至少間隔 60 秒，傳送時一律使用上一次的 token 總量，掃描再久也不會拖慢更新。app-server 就緒後，Codex 或 Claude 任一邊先有資料就會開始連線；第一次掃描完成前，Claude 狀態先不傳送。
+
+掃描不到裝置時，重試間隔從 1 秒逐次加倍，最長 60 秒；掃描得到但連線中斷或失敗時，固定等 1 秒就重新掃描。
+
+所有資料共用同一個服務與同一組配對，各用一個特徵值：Codex、Claude、Claude 明細，以及兩個 Gemini 特徵值。Claude 明細是固定 104 bytes 的二進位封包，其餘都是 v3 JSON。除了 Codex，韌體沒有的特徵值會自動略過。
 
 需要重新配對時，在顯示器的系統設定執行「清除配對」，必要時刪除 Windows 藍牙裡殘留的裝置，再重新配對。藍牙初始化失敗不會影響時鐘或 Wi-Fi 頁面。
 
@@ -123,7 +134,15 @@ powershell -ExecutionPolicy Bypass -File companion\run.ps1 --print-claude-detail
 
 ## 登入時自動執行
 
-`install_windows_task.ps1` 建立的是每位使用者各自的排程工作：以 `pythonw.exe` 在背景執行，登入時啟動，失敗會重試，使用電池時也會執行，log 寫在 `%LOCALAPPDATA%\CodexUsageDisplay`，達 1 MiB 會輪替。它只負責執行 companion；Claude 與 Codex 的整合要另外安裝（上面第 4 步）。
+`install_windows_task.ps1` 建立的是每位使用者各自的排程工作：以 `pythonw.exe` 在背景執行，以一般優先權在登入時啟動，使用電池時也會執行，log 寫在 `%LOCALAPPDATA%\CodexUsageDisplay`，達 1 MiB 會輪替。它只負責執行 companion；Claude 與 Codex 的整合要另外安裝（上面第 4 步）。
+
+舊版安裝的排程工作優先權低於一般，CPU 滿載時藍牙更新會變慢。更新程式後，請重新執行一次 `install_windows_task.ps1` 套用新設定。
+
+排程工作設定了失敗時每隔 1 分鐘重啟、最多 10 次，但 companion 自己因錯誤結束時（例如 Codex app-server 中途結束）是否也會觸發，尚未驗證。顯示器一直沒有新資料時，先看 log 最後是否有 `Companion exited unexpectedly`，再手動重新啟動：
+
+```powershell
+Start-ScheduledTask -TaskName CodexUsageDisplay
+```
 
 ## 測試
 
@@ -137,4 +156,5 @@ Codex app-server 介面、rollout 格式與 Claude Code 對話紀錄格式都是
 
 安裝 Antigravity CLI 並登入後，即可顯示 Gemini 額度。companion 只執行唯讀的
 `agy -p "/usage" --output-format json` 指令，Antigravity 條款允許這種無介面使用方式。
-只有顯示器連線時才會輪詢，間隔至少 15 分鐘，也可使用 `--no-gemini` 停用此功能。
+只有顯示器已連線且韌體支援 Gemini 頁時才會輪詢，間隔至少 15 分鐘；`--once` 則不需連線，直接查詢一次。
+可使用 `--no-gemini` 停用此功能。

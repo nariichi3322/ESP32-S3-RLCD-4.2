@@ -123,6 +123,7 @@ class GeminiTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(main.platform, 'system', return_value='Windows'), \
                  patch.object(main, 'find_agy_binary', return_value=None) as lookup, \
                  patch.object(main, 'AppServerClient', side_effect=RuntimeError()), \
+                 patch.object(main.ClaudeSnapshotCache, 'scan_now'), \
                  patch.object(main.ClaudeSnapshotCache, 'encoded', AsyncMock(return_value=b'{}')), \
                  patch('companion.codex_display.gemini_usage.asyncio.create_subprocess_exec', AsyncMock()) as runner:
                 await main.run(args)

@@ -2,17 +2,19 @@
 
 > **Language:** English (current) · [繁體中文](README_zh_TW.md)
 
-This Windows-only companion sends AI usage to the display's **Codex** and
-**Claude** pages over one encrypted BLE link:
+This Windows-only companion sends AI usage to the display's **Codex**,
+**Claude** and **Gemini** pages over one encrypted BLE link:
 
 - **Codex**: starts the local `codex app-server`, reads real account rate
   limits and UTC daily usage, and reconciles active rollouts.
 - **Claude Code**: 5-hour / 7-day rate limits, today's and 7-day token totals,
   and the number of running sessions.
+- **Gemini** (optional): the quota reported by the Antigravity CLI, see
+  [Gemini / Antigravity](#gemini--antigravity).
 
-Either one may be missing: without Codex the companion runs Claude-only, and
+None of them is required: without Codex the companion still sends the rest, and
 without Claude Code setup the Claude page shows `--`. It has no device-command
-channel and never copies Codex or Claude credentials to the ESP32.
+channel and never copies any login credentials to the ESP32.
 
 ## Requirements
 
@@ -46,10 +48,12 @@ PowerShell.
    ```
 
    The first run creates `companion\.venv` and installs `bleak`. It prints one
-   v3 JSON line for Codex (when available) and one for Claude.
+   v3 JSON line for Codex (when available) and one for Claude. With the
+   Antigravity CLI installed, two Gemini lines follow (Gemini models and
+   third-party models); add `--no-gemini` to leave them out.
 
-3. **Pair once.** Switch the display to the **Codex or Claude page**; Bluetooth
-   only runs on those two pages. Then:
+3. **Pair once.** Switch the display to the **Codex, Claude or Gemini page**;
+   Bluetooth only runs on those three pages. Then:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File companion\run.ps1
@@ -99,9 +103,31 @@ companion\.venv\Scripts\python.exe companion\install_hook.py --uninstall
 `--once` prints the actual v3 JSON without BLE; the firmware also accepts
 legacy v1/v2 payloads. A snapshot is sent immediately after connection, every
 15 seconds as a heartbeat, and immediately after lifecycle state changes. Full
-app-server metrics refresh every 60 seconds. Scan/reconnect failures use
-bounded exponential backoff. Claude data uses a second characteristic
-(`CLAUDE_STATUS_UUID`, same v3 JSON) in the same service and pairing.
+app-server metrics refresh every 60 seconds while the display is linked.
+
+Codex queries run in the background and never hold back the other data. If the
+first query fails it is retried every 30 seconds; Claude and Gemini are sent
+meanwhile, and Codex follows as soon as it answers. A later failure keeps the
+last good Codex data.
+
+At startup the companion waits for the Codex app-server before it opens the
+Bluetooth link, for up to about 2.5 minutes if the app-server does not respond.
+If it still cannot start, that run sends no Codex data; restart the companion to
+try again.
+
+Claude transcripts are also scanned in the background, at least 60 seconds
+apart. Sends always use the last token totals, so a slow scan never delays an
+update. Once the app-server is ready, the companion connects as soon as either
+Codex or Claude has data; Claude status is not sent before the first scan ends.
+
+While the display cannot be found, the retry delay doubles from 1 second up to
+60 seconds. When it is found but the connection fails or drops, the companion
+scans again after a fixed 1 second.
+
+All data shares one service and one pairing, with one characteristic each for
+Codex, Claude and Claude detail, and two for Gemini. Claude detail is a fixed
+104-byte binary frame; the rest are v3 JSON. Characteristics other than Codex are
+skipped when the firmware lacks them.
 
 If pairing must be replaced, use the display's local system setting
 `清除配對` (or `清除配对` in Simplified Chinese), remove stale Windows Bluetooth
@@ -182,10 +208,23 @@ session counts as running for at most 6 hours.
 ## Start automatically at logon
 
 The per-user Scheduled Task created by `install_windows_task.ps1` runs hidden
-through `pythonw.exe`, starts at logon, retries failures, may run on battery,
-and writes a rotating 1 MiB log under `%LOCALAPPDATA%\CodexUsageDisplay`. It
+through `pythonw.exe`, starts at logon with normal priority, may run on battery, and writes a rotating 1 MiB log under `%LOCALAPPDATA%\CodexUsageDisplay`. It
 only runs the companion; the Claude/Codex integrations are installed separately
 (step 4 above).
+
+Tasks installed by older versions run below normal priority, which slows
+Bluetooth updates when the CPU is busy. After updating, run
+`install_windows_task.ps1` once more to apply the new setting.
+
+The task is configured to restart on failure every minute, up to 10 times, but
+whether that covers the companion itself exiting with an error (for example when
+the Codex app-server dies) has not been verified. If the display stops getting
+data, look for `Companion exited unexpectedly` at the end of the log, then start
+it again:
+
+```powershell
+Start-ScheduledTask -TaskName CodexUsageDisplay
+```
 
 ## Tests
 
@@ -202,4 +241,5 @@ require parser adaptation.
 Install and sign in to the Antigravity CLI to enable Gemini quota. The companion
 runs only the read-only `agy -p "/usage" --output-format json` command, which
 Antigravity's terms allow as headless use. It polls at most every 15 minutes and
-only while the display is linked. Use `--no-gemini` to disable this feature.
+only while the display is linked and its firmware has the Gemini page; `--once`
+queries it once without a link. Use `--no-gemini` to disable this feature.

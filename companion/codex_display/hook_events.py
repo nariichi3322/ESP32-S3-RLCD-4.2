@@ -67,7 +67,8 @@ class HookActivityTracker:
         now = time.time() if now is None else now
         changed = False
         for key, turn in list(self._turns.items()):
-            state = rollout_turn_state(turn.transcript_path, key[1]) if turn.transcript_path else None
+            state = (await asyncio.to_thread(rollout_turn_state, turn.transcript_path, key[1])
+                     if turn.transcript_path else None)
             age = now - turn.created_at
             if state is False or (turn.phase == "pending_start" and age >= self._start_timeout) or age >= self._stale:
                 del self._turns[key]
@@ -87,15 +88,14 @@ class HookActivityTracker:
             while True:
                 position = handle.tell()
                 line = handle.readline()
-                if line:
-                    if not line.endswith("\n"):
-                        handle.seek(position)
-                    else:
-                        try:
-                            await self.process_event(json.loads(line))
-                        except json.JSONDecodeError:
-                            pass
+                if line.endswith("\n"):
+                    try:
+                        await self.process_event(json.loads(line))
+                    except json.JSONDecodeError:
+                        pass
                 else:
+                    if line:  # half-written: wait for the rest like at end of file
+                        handle.seek(position)
                     try:
                         if self._events_path.stat().st_size < handle.tell():
                             handle.close()
