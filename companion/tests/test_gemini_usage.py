@@ -84,6 +84,19 @@ class GeminiTests(unittest.IsolatedAsyncioTestCase):
         process.kill.assert_called_once()
         process.wait.assert_awaited_once()
 
+    async def test_cancelled_poll_may_run_again_at_once(self):
+        cache = GeminiSnapshotCache('fake')
+        cancelled = Process()
+        cancelled.returncode = None
+        cancelled.communicate = AsyncMock(side_effect=asyncio.CancelledError)
+        with patch('companion.codex_display.gemini_usage.asyncio.create_subprocess_exec',
+                   AsyncMock(side_effect=[cancelled, Process()])):
+            with self.assertRaises(asyncio.CancelledError):
+                await cache.poll()
+            cancelled.kill.assert_called_once()
+            await cache.poll()
+        self.assertTrue(cache.buckets)
+
     async def test_spacing_and_connection_gate(self):
         cache = GeminiSnapshotCache('fake')
         event = asyncio.Event()

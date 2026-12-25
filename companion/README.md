@@ -112,8 +112,10 @@ last good Codex data.
 
 At startup the companion waits for the Codex app-server before it opens the
 Bluetooth link, for up to about 2.5 minutes if the app-server does not respond.
-If it still cannot start, that run sends no Codex data; restart the companion to
-try again.
+If it still cannot start, the companion sends the other data and tries again
+5 minutes after each failed attempt. Once Codex has started
+and answered its first query, the Bluetooth link reconnects once and Codex data
+follows.
 
 Claude transcripts are also scanned in the background, at least 60 seconds
 apart. Sends always use the last token totals, so a slow scan never delays an
@@ -123,7 +125,9 @@ Codex or Claude has data; Claude status is not sent before the first scan ends.
 
 While the display cannot be found, the retry delay doubles from 1 second up to
 60 seconds. When it is found but the connection fails or drops, the companion
-scans again after a fixed 1 second.
+scans again after a fixed 1 second. After the first round of data, a single write
+timeout (10 seconds) keeps the connection; it reconnects when a Codex or Claude status
+write times out and that makes 3 timeouts in a row.
 
 All data shares one service and one pairing, with one characteristic each for
 Codex, Claude and Claude detail, and two for Gemini. Claude detail is a fixed

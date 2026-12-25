@@ -119,6 +119,9 @@ class GeminiSnapshotCache:
                     logging.warning("Gemini poll failed (exit, code=%s)", process.returncode)
                     return
                 self.buckets = parse_usage(json.loads(stdout.decode("utf-8-sig")))
+            except asyncio.CancelledError:
+                self.last_attempt = None  # the switch to Codex restarts polling; do not wait 15 min
+                raise
             except Exception as error:
                 logging.warning("Gemini poll failed (%s, code=%s)", type(error).__name__,
                                 process.returncode if process else None)

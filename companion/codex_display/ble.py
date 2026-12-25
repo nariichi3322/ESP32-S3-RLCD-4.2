@@ -13,11 +13,26 @@ PAIRING_WAIT_SECONDS = 75.0
 PAIRING_RETRY_SECONDS = 1.0
 FAST_GATT_RETRY_SECONDS = 1.0
 FAST_GATT_RETRY_ATTEMPTS = 3
+MAX_CONSECUTIVE_WRITE_TIMEOUTS = 3
+DISCONNECT_TIMEOUT_SECONDS = 5.0
 
 
 def _characteristic_missing(error: Exception) -> bool:
     message = str(error).lower()
     return "characteristic" in message and "not found" in message
+
+
+# The event loop holds tasks weakly; this keeps an unfinished disconnect alive.
+_late_disconnects: "set[asyncio.Future[None]]" = set()
+
+
+def _log_late_disconnect_error(task: "asyncio.Future[None]") -> None:
+    # A disconnect that outlives its wait can still fail while closing the
+    # WinRT session; that failure is what leaves Windows holding the link.
+    _late_disconnects.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        error = task.exception()
+        logger.warning("BLE disconnect failed late: %s", str(error) or repr(error))
 
 
 def _client_options(disconnected_callback: Callable[[Any], None]) -> dict:
@@ -71,6 +86,7 @@ class BleCompanion:
         self.status_changed = status_changed
         self.connected_event = asyncio.Event()
         self._claude_skip_logged = False
+        self._write_timeouts = 0
 
     async def find_device(self):
         from bleak import BleakScanner
@@ -89,6 +105,7 @@ class BleCompanion:
             disconnected.set()
 
         self._claude_skip_logged = False
+        self._write_timeouts = 0
         client = BleakClient(device, **_client_options(on_disconnect))
         _enable_winrt_service_changed_retry(client)
         try:
@@ -124,22 +141,53 @@ class BleCompanion:
                     self.status_changed.clear()
                 # Pairing may still be open: the first round writes nothing when
                 # Codex is not ready and the firmware has no Claude characteristic.
-                await self._send_after_authentication(client)
+                try:
+                    await self._send_after_authentication(client)
+                except asyncio.TimeoutError:
+                    # A busy host can miss the 10 s write deadline while the link
+                    # is still up; tearing it down then only loses a healthy link.
+                    if (self._write_timeouts >= MAX_CONSECUTIVE_WRITE_TIMEOUTS or
+                            not client.is_connected):
+                        raise
+                    logger.warning("BLE write timed out (%d/%d); keeping connection",
+                                   self._write_timeouts, MAX_CONSECUTIVE_WRITE_TIMEOUTS)
         finally:
             self.connected_event.clear()
             self.gemini_available = False
             if client.is_connected:
+                # Shielded: a timeout must not cancel Bleak's disconnect before it
+                # closes the WinRT GATT session, or Windows keeps the link and the
+                # display never advertises again until this process exits.
+                disconnecting = asyncio.ensure_future(client.disconnect())
                 try:
-                    await asyncio.wait_for(client.disconnect(), 5)
+                    await asyncio.wait_for(asyncio.shield(disconnecting),
+                                           DISCONNECT_TIMEOUT_SECONDS)
                 except Exception as error:
-                    logger.warning("BLE disconnect failed: %s", error)
+                    logger.warning("BLE disconnect failed: %s", str(error) or repr(error))
+                finally:
+                    if not disconnecting.done():
+                        _late_disconnects.add(disconnecting)
+                        disconnecting.add_done_callback(_log_late_disconnect_error)
 
     async def _send(self, client: Any) -> None:
         payload = await self.snapshot_provider()
         if payload is None:  # Codex has not answered yet; the other pages must not wait
             return
-        await asyncio.wait_for(client.write_gatt_char(
-            STATUS_UUID, payload, response=True), 10)
+        await self._write(client, STATUS_UUID, payload)
+
+    async def _write(self, client: Any, uuid: str, payload: bytes) -> None:
+        """Write with response; count consecutive timeouts across all characteristics.
+
+        Claude detail and Gemini writes swallow their own errors, so their timeouts
+        only count toward the limit; the link drops on a Codex or Claude status
+        timeout once the count reaches it.
+        """
+        try:
+            await asyncio.wait_for(client.write_gatt_char(uuid, payload, response=True), 10)
+        except asyncio.TimeoutError:
+            self._write_timeouts += 1
+            raise
+        self._write_timeouts = 0
 
     async def _send_claude(self, client: Any) -> None:
         if self.claude_provider is None:
@@ -159,8 +207,7 @@ class BleCompanion:
             return
         if payload is None:  # the first transcript scan is still running
             return
-        await asyncio.wait_for(client.write_gatt_char(
-            CLAUDE_STATUS_UUID, payload, response=True), 10)
+        await self._write(client, CLAUDE_STATUS_UUID, payload)
 
     async def _send_claude_detail(self, client: Any) -> None:
         if self.claude_detail_provider is None:
@@ -170,8 +217,7 @@ class BleCompanion:
             if services is None or services.get_characteristic(CLAUDE_DETAIL_UUID) is None:
                 return
             payload = await self.claude_detail_provider()
-            await asyncio.wait_for(client.write_gatt_char(
-                CLAUDE_DETAIL_UUID, payload, response=True), 10)
+            await self._write(client, CLAUDE_DETAIL_UUID, payload)
         except Exception as error:
             # Heartbeats retry every few seconds; log each failure kind once.
             if type(error).__name__ != self._claude_detail_error_logged:
@@ -200,7 +246,7 @@ class BleCompanion:
                 if services.get_characteristic(uuid) is None:
                     continue
                 payload = await self.gemini_provider(index)
-                await asyncio.wait_for(client.write_gatt_char(uuid, payload, response=True), 10)
+                await self._write(client, uuid, payload)
             except Exception as error:
                 if type(error).__name__ != self._gemini_error_logged:
                     logger.warning("Gemini send failed (%s)", type(error).__name__)
@@ -264,7 +310,8 @@ class BleCompanion:
                 raise
             except Exception as error:
                 self.connected_event.clear()
-                logger.warning("BLE connection interrupted: %s", error)
+                # TimeoutError() has an empty message; repr keeps its type in the log.
+                logger.warning("BLE connection interrupted: %s", str(error) or repr(error))
             await asyncio.sleep(backoff)
             if not device_found:
                 backoff = min(backoff * 2.0, 60.0)

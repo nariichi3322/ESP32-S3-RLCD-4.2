@@ -80,11 +80,11 @@ companion\.venv\Scripts\python.exe companion\install_hook.py --uninstall
 
 Codex 查詢在背景進行，不會擋住其他資料：第一次查詢失敗時每 30 秒重試，這段期間 Claude 與 Gemini 照常傳送，Codex 查到資料後立即補送；之後查詢失敗則沿用上一次成功的資料。
 
-companion 啟動時會先等 Codex app-server 就緒，才開始藍牙連線；app-server 沒有回應時，最久約等 2.5 分鐘。仍無法啟動的話，這次執行就不送 Codex 資料，要重新啟動 companion 才會再試。
+companion 啟動時會先等 Codex app-server 就緒，才開始藍牙連線；app-server 沒有回應時，最久約等 2.5 分鐘。仍無法啟動時，先只送其他資料，之後每次失敗後隔 5 分鐘再試；Codex 啟動並查到第一份資料後，藍牙會重新連線一次，開始送 Codex 資料。
 
 Claude 對話紀錄也在背景掃描，至少間隔 60 秒，傳送時一律使用上一次的 token 總量，掃描再久也不會拖慢更新。companion 啟動後第一次會完整讀取近 8 天有變動的檔案，之後只讀新增的部分。app-server 就緒後，Codex 或 Claude 任一邊先有資料就會開始連線；第一次掃描完成前，Claude 狀態先不傳送。
 
-掃描不到裝置時，重試間隔從 1 秒逐次加倍，最長 60 秒；掃描得到但連線中斷或失敗時，固定等 1 秒就重新掃描。
+掃描不到裝置時，重試間隔從 1 秒逐次加倍，最長 60 秒；掃描得到但連線中斷或失敗時，固定等 1 秒就重新掃描。第一輪資料送出後，單次寫入逾時（10 秒）不會斷線，Codex 或 Claude 狀態寫入逾時且累計連續 3 次才會重新連線。
 
 所有資料共用同一個服務與同一組配對，各用一個特徵值：Codex、Claude、Claude 明細，以及兩個 Gemini 特徵值。Claude 明細是固定 104 bytes 的二進位封包，其餘都是 v3 JSON。除了 Codex，韌體沒有的特徵值會自動略過。
 
