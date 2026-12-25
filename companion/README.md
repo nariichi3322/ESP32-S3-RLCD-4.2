@@ -182,8 +182,8 @@ session counts as running for at most 6 hours.
 ## Start automatically at logon
 
 The per-user Scheduled Task created by `install_windows_task.ps1` runs hidden
-through `pythonw.exe`, starts at logon, retries failures, may run on battery,
-and writes a rotating 1 MiB log under `%LOCALAPPDATA%\CodexUsageDisplay`. It
+through `pythonw.exe` at normal priority, starts at logon, retries failures,
+may run on battery, and writes a rotating 1 MiB log under `%LOCALAPPDATA%\CodexUsageDisplay`. It
 only runs the companion; the Claude/Codex integrations are installed separately
 (step 4 above).
 

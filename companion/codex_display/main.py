@@ -23,6 +23,9 @@ from .protocol import encode_snapshot
 
 _INSTANCE_MUTEX_NAME = "Local\\CodexUsageDisplayCompanion"
 _ERROR_ALREADY_EXISTS = 183
+# Codex often misses its initialize timeout right after logon; retry this long
+# after each failed attempt instead of staying Claude-only until a restart.
+_CODEX_RETRY_SECONDS = 300
 
 
 def acquire_instance_mutex() -> tuple[object, int] | None:
@@ -53,6 +56,7 @@ class SnapshotCache:
         self.activity: Optional[HookActivityTracker] = None
         self.status_changed = asyncio.Event()
         self.quota_signature: Optional[tuple[int, int]] = None
+        self._refresh_task: Optional[asyncio.Task] = None
 
     def attach_activity(self, activity: HookActivityTracker) -> None:
         self.activity = activity
@@ -68,18 +72,28 @@ class SnapshotCache:
         return replace(snapshot, active_threads=snapshot.active_threads + extra)
 
     async def encoded(self) -> bytes:
-        if self.snapshot is None or asyncio.get_running_loop().time() - self.updated_at >= self.refresh_seconds:
-            try:
-                await self.refresh()
-            except Exception:
-                if self.snapshot is None:
-                    raise
-                logging.exception("Snapshot refresh failed; sending cached data")
+        if self.snapshot is None:
+            await self.refresh()
+        elif (asyncio.get_running_loop().time() - self.updated_at >= self.refresh_seconds and
+              (self._refresh_task is None or self._refresh_task.done())):
+            # Never hold a BLE write behind a slow app-server: the display marks
+            # status stale after 60 s without a write.
+            self._refresh_task = asyncio.create_task(self._background_refresh())
         return encode_snapshot(self.current(), self.sequence)
 
+    async def _background_refresh(self) -> None:
+        # The fresh snapshot goes out with the next heartbeat; waking the BLE loop
+        # here would re-arm a refresh at once when refresh_seconds is 0.
+        try:
+            await self.refresh()
+        except Exception:
+            logging.exception("Snapshot refresh failed; sending cached data")
+
     async def encoded_cached(self) -> bytes:
-        async with self.lock:
-            return encode_snapshot(self.current(), self.sequence)
+        # No lock: refresh() holds it for up to 30 s of app-server I/O, and the first
+        # write after a reconnect must beat the display's 20 s first-status watchdog.
+        # Snapshot fields are replaced without an await, so the read is consistent.
+        return encode_snapshot(self.current(), self.sequence)
 
     async def refresh(self) -> None:
         async with self.lock:
@@ -148,11 +162,13 @@ async def encoded_claude_detail() -> bytes:
 
 
 async def run_codex(args: argparse.Namespace, client: AppServerClient,
-                    claude: ClaudeSnapshotCache, gemini: Optional[GeminiSnapshotCache] = None) -> None:
-    cache = SnapshotCache(client, args.refresh_seconds)
-    # Preload the first snapshot before scanning. Once BLE connects, the
-    # initial authenticated write must not wait on an app-server round trip.
-    await cache.refresh_until_ready()
+                    claude: ClaudeSnapshotCache, gemini: Optional[GeminiSnapshotCache] = None,
+                    cache: Optional[SnapshotCache] = None) -> None:
+    if cache is None:
+        cache = SnapshotCache(client, args.refresh_seconds)
+        # Preload the first snapshot before scanning. Once BLE connects, the
+        # initial authenticated write must not wait on an app-server round trip.
+        await cache.refresh_until_ready()
     activity = HookActivityTracker(cache.activity_changed)
     cache.attach_activity(activity)
     ble = BleCompanion(cache.encoded, cache.refresh, args.device,
@@ -176,6 +192,66 @@ async def run_codex(args: argparse.Namespace, client: AppServerClient,
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
+async def start_codex(codex_bin: Optional[str]) -> Optional[AppServerClient]:
+    try:
+        client = AppServerClient(codex_bin)
+        await client.start()
+        return client
+    except Exception as error:
+        logging.warning("Codex unavailable (%s); running Claude-only", error)
+        return None
+
+
+async def run_claude_only(args: argparse.Namespace, claude: ClaudeSnapshotCache,
+                          gemini: Optional[GeminiSnapshotCache] = None,
+                          retry_seconds: float = _CODEX_RETRY_SECONDS
+                          ) -> Optional[SnapshotCache]:
+    """Serve Claude and Gemini over BLE until Codex starts; return its primed cache."""
+    await claude.encoded()  # warm the first transcript scan before BLE connects
+    ble = BleCompanion(None, None, args.device, args.heartbeat_seconds,
+                       claude_provider=claude.encoded,
+                       claude_detail_provider=encoded_claude_detail,
+                       gemini_provider=gemini.encoded if gemini else None)
+    tasks = [asyncio.create_task(ble.run_forever())]
+    if gemini:
+        tasks.append(asyncio.create_task(gemini.run(ble)))
+    client: Optional[AppServerClient] = None
+    try:
+        # The wait restarts after each attempt, so attempts never overlap.
+        while client is None:
+            done, _ = await asyncio.wait(tasks[:1], timeout=retry_seconds)
+            if done:
+                tasks[0].result()
+                return None
+            client = await start_codex(args.codex_bin)
+            if client is None:
+                continue
+            # Switch only with a first snapshot in hand: run_codex then starts
+            # BLE and its app-server exit watch at once instead of blocking.
+            cache = SnapshotCache(client, args.refresh_seconds)
+            try:
+                await cache.refresh()
+            except Exception as error:
+                logging.warning("Codex first snapshot failed (%s); staying Claude-only", error)
+                await client.stop()
+                client = None
+        logging.info("Codex available; leaving Claude-only mode")
+        return cache
+    except BaseException:
+        if client is not None:
+            await client.stop()
+        raise
+    finally:
+        for task in tasks:
+            task.cancel()
+        try:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        except BaseException:
+            if client is not None:  # cancelled mid-handoff: the caller never gets it
+                await client.stop()
+            raise
+
+
 async def run(args: argparse.Namespace) -> None:
     if args.print_claude_detail:
         print(json.dumps(decode_claude_detail(current_claude_detail()), indent=2))
@@ -187,13 +263,7 @@ async def run(args: argparse.Namespace) -> None:
     if not args.no_gemini and not binary:
         logging.info("Antigravity CLI not found; Gemini polling disabled")
     gemini = GeminiSnapshotCache(binary) if binary else None
-    client: Optional[AppServerClient] = None
-    try:
-        client = AppServerClient(args.codex_bin)
-        await client.start()
-    except Exception as error:
-        logging.warning("Codex unavailable (%s); running Claude-only", error)
-        client = None
+    client = await start_codex(args.codex_bin)
     try:
         if args.once:
             if client is not None:
@@ -204,21 +274,13 @@ async def run(args: argparse.Namespace) -> None:
                 for index in range(2):
                     print((await gemini.encoded(index)).decode())
             return
-        if client is not None:
-            await run_codex(args, client, claude, gemini)
-        else:
-            await claude.encoded()  # warm the first transcript scan before BLE connects
-            ble = BleCompanion(None, None, args.device, args.heartbeat_seconds,
-                               claude_provider=claude.encoded,
-                               claude_detail_provider=encoded_claude_detail,
-                               gemini_provider=gemini.encoded if gemini else None)
-            task = asyncio.create_task(gemini.run(ble)) if gemini else None
-            try:
-                await ble.run_forever()
-            finally:
-                if task:
-                    task.cancel()
-                    await asyncio.gather(task, return_exceptions=True)
+        cache = None
+        if client is None:
+            cache = await run_claude_only(args, claude, gemini)
+            if cache is None:
+                return
+            client = cache.client
+        await run_codex(args, client, claude, gemini, cache)
     finally:
         if client is not None:
             await client.stop()

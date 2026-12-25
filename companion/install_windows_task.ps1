@@ -36,7 +36,9 @@ $action = New-ScheduledTaskAction -Execute $pythonwExe `
 $userId = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $userId
 $principal = New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries `
+# Priority 5 = normal process class. The default 7 (below normal) starves the
+# companion and its codex app-server under load, so BLE writes time out.
+$settings = New-ScheduledTaskSettingsSet -Priority 5 -AllowStartIfOnBatteries `
     -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 10 `
     -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
 Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue

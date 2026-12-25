@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from unittest.mock import patch
 
@@ -35,7 +36,35 @@ class CacheTests(unittest.IsolatedAsyncioTestCase):
             first = await cache.encoded()
             client.fail = True
             second = await cache.encoded()
+            with self.assertLogs(level="ERROR"):
+                await cache._refresh_task
         self.assertEqual(first, second)
+        self.assertFalse(cache.status_changed.is_set())
+
+    async def test_stale_snapshot_is_sent_without_waiting_for_app_server(self):
+        client = FakeClient()
+        cache = SnapshotCache(client, 0)
+        release, methods = asyncio.Event(), []
+        answer = client.request
+
+        async def hanging(method, params=None):
+            methods.append(method)
+            await release.wait()
+            return await answer(method, params)
+
+        with patch("companion.codex_display.main.read_local_tokens", return_value=None):
+            first = await cache.encoded()
+            client.request = hanging
+            second = await asyncio.wait_for(cache.encoded(), 1)
+            third = await asyncio.wait_for(cache.encoded(), 1)
+            # A reconnect's first write reads the cache while the refresh holds the lock.
+            cached = await asyncio.wait_for(cache.encoded_cached(), 1)
+            self.assertEqual({first, second, third, cached}, {first})
+            release.set()
+            await cache._refresh_task
+            self.assertEqual(len(methods), 3)  # one background refresh, not one per send
+            self.assertFalse(cache.status_changed.is_set())  # no self-triggered resend loop
+            self.assertNotEqual(await cache.encoded_cached(), first)
 
     async def test_startup_refresh_retries_until_network_is_up(self):
         client = FakeClient()

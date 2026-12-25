@@ -1,5 +1,8 @@
 import asyncio
+import sys
+import types
 import unittest
+from typing import Optional
 from unittest.mock import AsyncMock, patch
 
 from companion.codex_display.ble import (
@@ -237,3 +240,103 @@ class BleTests(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs('companion.codex_display.ble', 'WARNING') as logs:
             await BleCompanion(None, gemini_provider=provider)._send_all(client)
         self.assertNotIn('private', ' '.join(logs.output))
+
+
+class FakeBleakClient:
+    """Stands in for bleak.BleakClient inside run_connection; writes by 1-based index."""
+    fail_writes: set = set()
+    disconnect_release: Optional[asyncio.Event] = None
+    disconnect_error: Optional[Exception] = None
+    last = None
+
+    def __init__(self, device, **kwargs):
+        self.is_connected = True
+        self.services = Services(True)
+        self.writes = 0
+        self.closed = False
+        FakeBleakClient.last = self
+
+    async def connect(self):
+        pass
+
+    async def write_gatt_char(self, uuid, value, response):
+        self.writes += 1
+        if self.writes in FakeBleakClient.fail_writes:
+            raise asyncio.TimeoutError()
+
+    async def disconnect(self):
+        if FakeBleakClient.disconnect_release is not None:
+            await FakeBleakClient.disconnect_release.wait()
+        if FakeBleakClient.disconnect_error is not None:
+            raise FakeBleakClient.disconnect_error
+        self.closed = True
+        self.is_connected = False
+
+
+class RunConnectionTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        FakeBleakClient.disconnect_error = None
+
+    async def run_until_error(self, claude=False):
+        async def payload():
+            return b"status"
+
+        companion = BleCompanion(payload, heartbeat_seconds=0.01,
+                                 claude_provider=payload if claude else None)
+        # A stub module keeps these tests independent of an installed bleak.
+        with patch.dict(sys.modules, {"bleak": types.SimpleNamespace(BleakClient=FakeBleakClient)}):
+            with self.assertRaises(asyncio.TimeoutError):
+                await asyncio.wait_for(companion.run_connection(object()), 5)
+        return FakeBleakClient.last
+
+    async def test_write_timeouts_keep_link_until_consecutive_limit(self):
+        # Write 1 is the initial send; 2-3 time out, 4 succeeds and resets the count.
+        FakeBleakClient.fail_writes, FakeBleakClient.disconnect_release = {2, 3, 5, 6, 7}, None
+        with self.assertLogs("companion.codex_display.ble", "WARNING") as logs:
+            client = await self.run_until_error()
+        self.assertEqual(client.writes, 7)
+        self.assertEqual(sum("keeping connection" in line for line in logs.output), 4)
+        self.assertTrue(client.closed)
+
+    async def test_a_successful_write_between_timeouts_resets_the_count(self):
+        # Rounds write Codex then Claude; writes 1-2 are the initial send. Claude times
+        # out in three rounds while Codex succeeds (counting rounds would drop the link
+        # at write 8); writes 8, 9 and 10 are then three consecutive timeouts.
+        FakeBleakClient.fail_writes, FakeBleakClient.disconnect_release = {4, 6, 8, 9, 10}, None
+        with self.assertLogs("companion.codex_display.ble", "WARNING") as logs:
+            client = await self.run_until_error(claude=True)
+        self.assertEqual(client.writes, 10)
+        self.assertEqual(sum("keeping connection" in line for line in logs.output), 4)
+
+    async def test_disconnect_timeout_does_not_cancel_session_close(self):
+        FakeBleakClient.fail_writes = {2, 3, 4}
+        FakeBleakClient.disconnect_release = asyncio.Event()
+        with patch("companion.codex_display.ble.DISCONNECT_TIMEOUT_SECONDS", 0.01), \
+                self.assertLogs("companion.codex_display.ble", "WARNING") as logs:
+            client = await self.run_until_error()
+        self.assertTrue(any("BLE disconnect failed: TimeoutError()" in line
+                            for line in logs.output))
+        self.assertFalse(client.closed)
+        FakeBleakClient.disconnect_release.set()
+        for _ in range(3):
+            await asyncio.sleep(0)
+        self.assertTrue(client.closed)
+
+    async def test_disconnect_failure_is_logged_once_whether_early_or_late(self):
+        FakeBleakClient.fail_writes, FakeBleakClient.disconnect_release = {2, 3, 4}, None
+        FakeBleakClient.disconnect_error = OSError()
+        with self.assertLogs("companion.codex_display.ble", "WARNING") as logs:
+            await self.run_until_error()
+            await asyncio.sleep(0)
+        failures = [line for line in logs.output if "disconnect failed" in line]
+        self.assertEqual(failures, ["WARNING:companion.codex_display.ble:BLE disconnect failed: OSError()"])
+
+        FakeBleakClient.disconnect_release = asyncio.Event()
+        with patch("companion.codex_display.ble.DISCONNECT_TIMEOUT_SECONDS", 0.01), \
+                self.assertLogs("companion.codex_display.ble", "WARNING") as logs:
+            await self.run_until_error()
+            FakeBleakClient.disconnect_release.set()
+            for _ in range(3):
+                await asyncio.sleep(0)
+        self.assertIn("WARNING:companion.codex_display.ble:BLE disconnect failed late: OSError()",
+                      logs.output)

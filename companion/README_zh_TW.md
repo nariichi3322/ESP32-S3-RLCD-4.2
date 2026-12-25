@@ -123,7 +123,7 @@ powershell -ExecutionPolicy Bypass -File companion\run.ps1 --print-claude-detail
 
 ## 登入時自動執行
 
-`install_windows_task.ps1` 建立的是每位使用者各自的排程工作：以 `pythonw.exe` 在背景執行，登入時啟動，失敗會重試，使用電池時也會執行，log 寫在 `%LOCALAPPDATA%\CodexUsageDisplay`，達 1 MiB 會輪替。它只負責執行 companion；Claude 與 Codex 的整合要另外安裝（上面第 4 步）。
+`install_windows_task.ps1` 建立的是每位使用者各自的排程工作：以 `pythonw.exe` 在背景用一般優先權執行，登入時啟動，失敗會重試，使用電池時也會執行，log 寫在 `%LOCALAPPDATA%\CodexUsageDisplay`，達 1 MiB 會輪替。它只負責執行 companion；Claude 與 Codex 的整合要另外安裝（上面第 4 步）。
 
 ## 測試
 
