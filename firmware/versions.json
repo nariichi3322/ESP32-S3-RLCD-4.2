@@ -1,6 +1,47 @@
 {
-  "latest": "v100.0.9",
+  "latest": "v100.0.10",
   "items": [
+    {
+      "version": "v100.0.10",
+      "notes": "v100.0.10：共 4 项更新。\n1. 本版本未變更分區表，已使用 v100.0.4 以後分區的裝置可直接 App-only…\n2. 螢幕更新頻率從每秒約 26 次降為 8 次，開機動畫會比之前不流暢。\n3. 修正靜止畫面的深色區域持續閃爍，黑色也比之前更深。\n4. 修正日文介面用量頁的重設倒數被截斷。\n完整说明见源码仓库同版本 Release。",
+      "images": {
+        "zh-TW": {
+          "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.10/weather_clock_v100.0.10.bin",
+          "sha256": "cb740d6ea59acc6c5bcef520023bb0ad0a33bca5c8a575edab559b7b90cf8c46",
+          "size": 6646304,
+          "locale": "zh-TW"
+        },
+        "zh-CN": {
+          "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.10/weather_clock_v100.0.10_zh-CN.bin",
+          "sha256": "3733e69aeb5610dede70761665d5d1998022a5f8aa7d86628f3a2904ed0775db",
+          "size": 6646320,
+          "locale": "zh-CN"
+        },
+        "en": {
+          "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.10/weather_clock_v100.0.10_en.bin",
+          "sha256": "a809d2274431285f46bdcb3f42397220c734dac544dd493560d025f32104af19",
+          "size": 6637536,
+          "locale": "en"
+        },
+        "ja": {
+          "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.10/weather_clock_v100.0.10_ja.bin",
+          "sha256": "6bee4b270fec0013fb65358426fa0bea93b50495626e49c3d0a2b45b3540063d",
+          "size": 5900016,
+          "locale": "ja"
+        }
+      },
+      "app": {
+        "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.10/weather_clock_v100.0.10.bin",
+        "sha256": "cb740d6ea59acc6c5bcef520023bb0ad0a33bca5c8a575edab559b7b90cf8c46",
+        "size": 6646304,
+        "locale": "zh-TW"
+      },
+      "merged": {
+        "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.10/weather_clock_v100.0.10_merged.bin",
+        "sha256": "2a4f43063d8c99640bf809b1d6cf462d55465c3626731f3c7c67056a6c30dc88",
+        "size": 16509951
+      }
+    },
     {
       "version": "v100.0.9",
       "notes": "v100.0.9：共 9 项更新。\n1. 本版本未變更分區表；已使用 v100.0.4 以後分區的裝置可直接 App-only…\n2. Gemini 頁需要同時更新 Windows companion，並安裝、登入 Ant…\n3. 升級後會保留原本的頁面開關與順序，新的 Gemini 頁預設開啟並排在最後，不需要時可…\n4. 新增 Gemini 頁，顯示 Antigravity 中 Gemini 模型的 5 小…\n5. Codex、Claude 與 Gemini 頁上方加上頁名，三頁一眼就能分辨。\n6. Codex 與 Claude 頁的付費額度移到下方區塊，與重設額度分成兩行並各自標示，…\n7. 三個用量頁的上方分隔線改為與其他頁相同，位於當日進度條上方。\n其余 2 项见源码仓库同版本 Release。",
@@ -286,20 +327,6 @@
       "merged": {
         "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.1/weather_clock_v100.0.1_merged.bin",
         "sha256": "424a00a2a4d82cc1a8ee3855e43ae6300896c8bfe79bc1f47e591daa7aef67b3",
-        "size": 16509951
-      }
-    },
-    {
-      "version": "v100.0.0",
-      "notes": "v100.0.0：共 1 项更新。\n1. nariichi3322 version 整合 codex-usage-display(https://github.com/nariichi3322/codex-usage-display…\n完整说明见源码仓库同版本 Release。",
-      "app": {
-        "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.0/weather_clock_v100.0.0.bin",
-        "sha256": "9bc5da0416673652469dd71cf3e704fa5909031f03cccd6c3be2252384924aea",
-        "size": 5733456
-      },
-      "merged": {
-        "url": "https://github.com/nariichi3322/ESP32-S3-RLCD-4.2/releases/download/v100.0.0/weather_clock_v100.0.0_merged.bin",
-        "sha256": "ac8e24824bc335d8bcf9494d20b8f48182e9537989d19578d2e5e8bf80d3b49f",
         "size": 16509951
       }
     }
