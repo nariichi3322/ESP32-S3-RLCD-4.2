@@ -47,7 +47,8 @@ static constexpr size_t kRlcdMaxLutAddressableBytes =
 static constexpr char kDisplayLogTag[] = "Display";
 static constexpr const char *kRlcdKeepPinsActiveLog = "keep RLCD pins active in light sleep";
 static constexpr uint32_t kRlcdSleepOutDelayMs = 200;
-static constexpr uint32_t kRlcdResetHighDelayMs = 50;
+// The controller needs 120 ms between reset release and sleep-out (11h); vTaskDelay can end a tick early.
+static constexpr uint32_t kRlcdResetHighDelayMs = 150;
 static constexpr uint32_t kRlcdResetLowDelayMs = 20;
 static constexpr TickType_t kRlcdSleepOutDelay = pdMS_TO_TICKS(kRlcdSleepOutDelayMs);
 static constexpr TickType_t kRlcdResetHighDelay = pdMS_TO_TICKS(kRlcdResetHighDelayMs);
@@ -365,7 +366,7 @@ void DisplayPort::RLCD_Init() {
         !send_register(0xC4, {0x4B, 0x4B, 0x4B, 0x4B}) ||
         !send_register(0xC5, {0x19, 0x19, 0x19, 0x19}) ||
         !send_register(0xD8, {0x80, 0xE9}) ||
-        !send_register(0xB2, {0x02}) ||
+        !send_register(0xB2, {0x05}) ||  // LPM 8 Hz
         !send_register(0xB3,
                        {0xE5, 0xF6, 0x05, 0x46, 0x77,
                         0x77, 0x77, 0x77, 0x76, 0x45}) ||
@@ -389,7 +390,8 @@ void DisplayPort::RLCD_Init() {
         !send_register(0x2B, {0x00, 0xC7}) ||
         !send_register(0x35, {0x00}) ||
         !send_register(0xD0, {0xFF}) ||
-        !send_register(0x38, {}) ||
+        // Low power mode: at 25.5 Hz (HPM) black areas flicker, at 51 Hz they also turn grey.
+        !send_register(0x39, {}) ||
         !send_register(0x29, {})) {
         return;
     }
