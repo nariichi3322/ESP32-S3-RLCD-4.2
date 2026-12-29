@@ -6,6 +6,9 @@
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_vendor.h>
 #include <esp_lcd_panel_ops.h>
+#include <esp_pm.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 
 #ifndef AlgorithmOptimization
@@ -29,6 +32,7 @@ class DisplayPort {
     int                 dc_;
     int                 cs_;
     int                 rst_;
+    int                 te_;
     int                 width_;
     int                 height_;
     spi_host_device_t   spihost_;
@@ -39,6 +43,8 @@ class DisplayPort {
     bool                reset_gpio_configured_ = false;
     bool                ready_ = false;
     bool                initializing_ = false;
+    SemaphoreHandle_t   scan_gap_ = NULL;
+    esp_pm_lock_handle_t scan_gap_awake_lock_ = NULL;
 #if (AlgorithmOptimization == 3)
     uint16_t *PixelIndexLUT = NULL;
     uint8_t *PixelBitLUT = NULL;
@@ -56,15 +62,19 @@ class DisplayPort {
     bool RLCD_Sendbuffera(uint8_t *Data, int len);
     void RLCD_Reset(void);
     void KeepPinsActiveInLightSleep(void);
+    void SetupScanGapSignal();
+    void ReleaseScanGapSignal();
 
   public:
-    DisplayPort(int mosi, int scl, int dc, int cs, int rst, int width, int height, spi_host_device_t spihost = SPI3_HOST);
+    DisplayPort(int mosi, int scl, int dc, int cs, int rst, int te, int width, int height, spi_host_device_t spihost = SPI3_HOST);
     ~DisplayPort();
     DisplayPort(const DisplayPort &) = delete;
     DisplayPort &operator=(const DisplayPort &) = delete;
     bool IsReady() const;
     void RLCD_Init();
     void RLCD_ColorClear(uint8_t color);
+    // Waits for the gap between two scans, so a full write is not torn. Gives up if TE stays silent.
+    void RLCD_WaitForScanGap();
     void RLCD_Display();
     void RLCD_DisplayXRange(uint16_t x1, uint16_t x2);
 	#if (AlgorithmOptimization != 3)

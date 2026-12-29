@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include <limits>
 #include <freertos/FreeRTOS.h>
+#include <esp_attr.h>
 #include <esp_log.h>
 #include <esp_heap_caps.h>
 #include "display_bsp.h"
@@ -50,6 +51,8 @@ static constexpr uint32_t kRlcdSleepOutDelayMs = 200;
 // The controller needs 120 ms between reset release and sleep-out (11h); vTaskDelay can end a tick early.
 static constexpr uint32_t kRlcdResetHighDelayMs = 150;
 static constexpr uint32_t kRlcdResetLowDelayMs = 20;
+// Longer than one 8 Hz scan (123 ms measured on the TE pin).
+static constexpr TickType_t kRlcdScanGapTimeout = pdMS_TO_TICKS(150);
 static constexpr TickType_t kRlcdSleepOutDelay = pdMS_TO_TICKS(kRlcdSleepOutDelayMs);
 static constexpr TickType_t kRlcdResetHighDelay = pdMS_TO_TICKS(kRlcdResetHighDelayMs);
 static constexpr TickType_t kRlcdResetLowDelay = pdMS_TO_TICKS(kRlcdResetLowDelayMs);
@@ -168,12 +171,13 @@ void Display_ReleaseDmaConservativeMode()
     s_dma_mode_state.release_conservative_mode();
 }
 
-DisplayPort::DisplayPort(int mosi, int scl, int dc, int cs, int rst, int width, int height, spi_host_device_t spihost) : 
+DisplayPort::DisplayPort(int mosi, int scl, int dc, int cs, int rst, int te, int width, int height, spi_host_device_t spihost) : 
 mosi_(mosi), 
 scl_(scl), 
 dc_(dc), 
 cs_(cs), 
 rst_(rst), 
+te_(te), 
 width_(width), 
 height_(height),
 spihost_(spihost)
@@ -308,6 +312,7 @@ DisplayPort::~DisplayPort() {
 void DisplayPort::ReleaseResources() {
     ready_ = false;
     initializing_ = false;
+    ReleaseScanGapSignal();
 #if (AlgorithmOptimization == 3)
     free(PixelBitLUT);
     PixelBitLUT = NULL;
@@ -397,7 +402,81 @@ void DisplayPort::RLCD_Init() {
     }
 
     initializing_ = false;
+    SetupScanGapSignal();
     RLCD_ColorClear(ColorWhite);
+}
+
+static void IRAM_ATTR OnScanGap(void *scan_gap) {
+    BaseType_t woken = pdFALSE;
+    xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(scan_gap), &woken);
+    portYIELD_FROM_ISR(woken);
+}
+
+// The TE pin rises when the panel finishes a scan. Without it, writes are not synchronized.
+void DisplayPort::SetupScanGapSignal() {
+    const gpio_num_t te = (gpio_num_t)te_;
+    gpio_config_t config = {};
+    config.pin_bit_mask = 1ULL << te_;
+    config.mode = GPIO_MODE_INPUT;
+    config.pull_down_en = GPIO_PULLDOWN_ENABLE;
+    scan_gap_ = xSemaphoreCreateBinary();
+    esp_err_t err = scan_gap_ ? gpio_config(&config) : ESP_ERR_NO_MEM;
+    if (err == ESP_OK) {
+        err = esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "rlcd_te", &scan_gap_awake_lock_);
+    }
+    if (err == ESP_OK) {
+        err = gpio_install_isr_service(0);
+        if (err == ESP_ERR_INVALID_STATE) {
+            err = ESP_OK;  // shared with the button task
+        }
+    }
+    if (err == ESP_OK) {
+        err = gpio_isr_handler_add(te, OnScanGap, scan_gap_);
+    }
+    if (err == ESP_OK) {
+        gpio_intr_disable(te);
+        err = gpio_set_intr_type(te, GPIO_INTR_POSEDGE);
+    }
+    if (err != ESP_OK) {
+        LogDisplayStageFailure("scan gap signal setup", err);
+        ReleaseScanGapSignal();
+    }
+}
+
+void DisplayPort::ReleaseScanGapSignal() {
+    if (!scan_gap_) {
+        return;
+    }
+    gpio_isr_handler_remove((gpio_num_t)te_);
+    if (scan_gap_awake_lock_) {
+        esp_pm_lock_delete(scan_gap_awake_lock_);
+        scan_gap_awake_lock_ = NULL;
+    }
+    vSemaphoreDelete(scan_gap_);
+    scan_gap_ = NULL;
+}
+
+void DisplayPort::RLCD_WaitForScanGap() {
+    if (!ready_ || !scan_gap_) {
+        return;
+    }
+    // GPIO edges are lost in light sleep.
+    esp_pm_lock_acquire(scan_gap_awake_lock_);
+    xSemaphoreTake(scan_gap_, 0);
+    gpio_intr_enable((gpio_num_t)te_);
+    // A flash erase can delay the interrupt past the 4.7 ms gap; then wait for the next one.
+    bool in_gap = false;
+    for (int edge = 0; edge < 2 && !in_gap; ++edge) {
+        if (xSemaphoreTake(scan_gap_, kRlcdScanGapTimeout) != pdTRUE) {
+            break;
+        }
+        in_gap = gpio_get_level((gpio_num_t)te_) != 0;
+    }
+    if (!in_gap) {
+        ESP_LOGW(kDisplayLogTag, "scan gap missed; writing unsynchronized");
+    }
+    gpio_intr_disable((gpio_num_t)te_);
+    esp_pm_lock_release(scan_gap_awake_lock_);
 }
 
 void DisplayPort::KeepPinsActiveInLightSleep(void) {

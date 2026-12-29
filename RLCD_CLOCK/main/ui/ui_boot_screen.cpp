@@ -21,7 +21,7 @@
 #include <esp_log.h>
 
 namespace {
-constexpr uint32_t kBootAnimLvglLockTimeoutMs = 100;
+constexpr uint32_t kBootAnimLvglLockTimeoutMs = 200;
 constexpr uint32_t kBootAnimFinishLvglLockTimeoutMs = 200;
 constexpr uint32_t kBootAnimFinishHoldMs = 150;  // longer than one 8 Hz panel refresh
 constexpr uint32_t kBootScreenLvglLockTimeoutMs = 2000;

@@ -4,7 +4,7 @@
 #include "app_display_config.h"
 
 namespace {
-DisplayPort s_display(12, 11, 5, 40, 41, kDisplayWidth, kDisplayHeight);
+DisplayPort s_display(12, 11, 5, 40, 41, 6, kDisplayWidth, kDisplayHeight);
 I2cMasterBus s_i2c(14, 13, 0);
 } // namespace
 

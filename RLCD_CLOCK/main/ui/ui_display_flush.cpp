@@ -200,6 +200,7 @@ void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color
             if (runtime.full_reason_mask & kDisplayFullReasonCoveredWide) {
                 ++runtime.full_covered_wide;
             }
+            display.RLCD_WaitForScanGap();
             const int64_t transfer_started_us = esp_timer_get_time();
             display.RLCD_Display();
             const uint32_t transfer_us = static_cast<uint32_t>(
